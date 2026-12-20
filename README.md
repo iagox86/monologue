@@ -1,0 +1,93 @@
+# Monologue
+
+A personal learning app: a mobile-first PWA plus a small Node server. You practice a few minutes a day, it keeps
+your streak, and it remembers your mistakes and lookups so tomorrow's lessons can target them. Lessons are modules.
+
+| Module | What it is | Needs the LLM |
+|---|---|---|
+| **French reading** | Read an .epub (e.g. Balzac) with tap-to-translate: word → clause → sentence. Ask the tutor about highlighted text. | yes (translations, glosses) |
+| **French improv** | Improvise a scene in French; each line gets language feedback and you type the correction before continuing. `( … )` asks the tutor an aside, in English if you like. | yes, live |
+| **Improv (English)** | A scene partner for open-ended improv. No scoring. | yes, live |
+| **Memdeck** | Mnemonica stack drills: position↔card, quads, in-order, odd-card-out, ACAAN, with spaced repetition on your weak cards. | no |
+| **Free-form** | A timer for practice done elsewhere. | no |
+
+Also: a daily 10-minute goal and streak (day runs 3am–3am; a freeze is earned at 30 days), a 10pm push reminder,
+offline lessons (1–3 days pre-cached), multi-device sync, and per-lesson opt-out of the learning feedback loop.
+The full spec is in `REQUIREMENTS.md`.
+
+## Quick start (local)
+
+    npm install
+    cp monologue.env.example monologue.env    # fill in LLM_BASE_URL / LLM_MODEL / LLM_API_KEY (chmod 600)
+    npm run build
+    bin/monologue --dev                       # http://127.0.0.1:4817, one default user, DB in ./data/
+
+`npm run dev` builds and serves in one step. Requires Node ≥ 22.13. Without an LLM configured, Memdeck and
+Free-form still work; the French and improv modules report that the model is unavailable.
+
+## Deploy
+
+    podman build -t monologue -f Containerfile .
+    podman run -d -p 4817:4817 -v monologue-data:/data --env-file monologue.env monologue
+
+The app speaks plain HTTP and does no login of its own: put it behind a reverse proxy that authenticates people
+(and gives you HTTPS, which PWAs, service workers and push require). A GitHub Actions workflow
+(`.github/workflows/container.yml`) builds the image and pushes it to `ghcr.io/<owner>/<repo>` on every push to `main`.
+Set `MONOLOGUE_TZ` in the container: "10pm" and the 3am day boundary use it.
+
+### Multiple users
+Put a `users.yaml` in the data dir (see `users.example.yaml`). The proxy sets a header (default `X-Remote-User`)
+to the user's key and the app trusts it. Each user gets their own database (settings, streak, books, push
+subscriptions, plans); the LLM gateway, `plans.yaml` and the French dictionary are shared. A missing header gives
+401, an unknown user 403. With no users file there is a single user and the header is ignored.
+
+- Only the proxy may reach the app's port, and it must overwrite the header on every request, or anyone could pass as anyone.
+- Users sharing one browser profile share its offline cache; use separate profiles or devices.
+- `bin/monologue --dev` (or `MONOLOGUE_DEV=1`) ignores the users file and header and listens on 127.0.0.1 unless `MONOLOGUE_HOST` is set.
+
+## Configuration
+Settings go in `monologue.env` (gitignored; `bin/monologue` loads it, or use `--env-file` with podman). Real
+environment variables win over the file. Everything is listed in `monologue.env.example`; the main ones:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MONOLOGUE_PORT` / `MONOLOGUE_HOST` | 4817 / 0.0.0.0 | listen address |
+| `MONOLOGUE_DB_PATH` | `./data/monologue.db` (`/data/…` in the image) | single-user DB; other files live beside it |
+| `MONOLOGUE_DATA_DIR` | dir of the DB | books, dictionary cache, `plans.yaml`, `users.yaml`, per-user DBs |
+| `MONOLOGUE_TZ` | system zone | reminder hour and day boundary |
+| `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | – | any OpenAI-compatible endpoint |
+| `LLM_REASONING_TOKENS` | 3000 | extra `max_tokens` for reasoning models (0 for others) |
+| `FRENCH_LLM_MODEL` | `LLM_MODEL` | model for translations/glosses |
+| `MONOLOGUE_PLANS_FILE`, `MONOLOGUE_USERS_FILE` | `<data dir>/…yaml` | override file locations |
+| `MONOLOGUE_USER_HEADER` | `x-remote-user` | header carrying the user |
+| `MONOLOGUE_VAPID_SUBJECT` | generic `mailto:` placeholder | sent to push services; don't use a real address |
+| `MONOLOGUE_ALLOW_RESET=1` | off | wipe a database whose schema is out of date (pre-1.0 only) |
+
+## Lesson plans
+A day is an ordered list of lessons. Copy `plans.example.yaml` to `<data dir>/plans.yaml`:
+
+    default:
+      - module: french        # always first
+        minutes: 8
+      - pick: rotate          # then one of these (single | random | rotate)
+        from: [memdeck, frenchimprov, improv]
+    weekdays:                 # optional overrides: mon … sun
+      sat:
+        - module: memdeck
+
+Edits are picked up within a minute; mistakes show in Settings and the simple Settings schedule applies meanwhile.
+
+## French reading
+1. Open the French module → **Library** → **Import an .epub** (or `curl -X POST -H 'content-type: application/epub+zip' --data-binary @book.epub http://HOST:4817/api/m/french/import`).
+2. The server prepares the book in the background (the Library shows progress): it downloads a Wiktionary-derived
+   French dictionary once (~590 MB, cached in `<data dir>/french/`, trimmed to your books' words) and translates
+   ahead as you read.
+3. Reload; the lesson is the next ~900 words. Tap a word, tap again (or **More**) for the clause, then the sentence.
+
+## Development
+    npm test               # unit tests (node --test, runs .ts directly)
+    npm run typecheck
+
+Layout and conventions for contributors (human or AI) are in `AGENT.md`. To add a lesson module, see "Adding a module" there.
+
+Pre-1.0 there are no database migrations: on a schema change set `MONOLOGUE_ALLOW_RESET=1` once to wipe the DB.

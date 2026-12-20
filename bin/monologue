@@ -1,0 +1,17 @@
+#!/bin/sh
+# Run the Monologue server. Resolves the project root from this script's
+# location, so it works from any working directory and through symlinks.
+# Settings are read from $MONOLOGUE_ENV_FILE, else <root>/monologue.env if present.
+# Variables already set in the environment take precedence over the file.
+set -e
+self=$(readlink -f "$0")
+root=$(dirname "$(dirname "$self")")
+if [ ! -f "$root/dist/server.js" ]; then
+  echo "monologue: $root/dist/server.js not found; run 'npm run build' first" >&2
+  exit 1
+fi
+envfile=${MONOLOGUE_ENV_FILE:-$root/monologue.env}
+if [ -f "$envfile" ]; then
+  exec node --env-file="$envfile" "$root/dist/server.js" "$@"
+fi
+exec node "$root/dist/server.js" "$@"

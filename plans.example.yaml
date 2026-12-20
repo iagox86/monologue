@@ -1,0 +1,20 @@
+# Lesson plans: what each day's lessons are, in order.
+# Copy to <data dir>/plans.yaml (or set MONOLOGUE_PLANS_FILE). Edits are picked up within a minute;
+# if the file has a mistake, the app keeps using the simple Settings schedule and shows what's wrong.
+#
+# A step is either a fixed module, or "pick" one from a list (single | random | rotate).
+# A pick never repeats a module already used earlier the same day. "minutes" is an optional target length.
+# Modules: french, frenchimprov, improv, memdeck, freeform
+
+default:
+  - module: french
+    minutes: 8
+  - pick: rotate
+    from: [memdeck, frenchimprov, improv]
+
+# Optional per-weekday overrides (mon tue wed thu fri sat sun):
+# weekdays:
+#   sat:
+#     - module: memdeck
+#     - module: french
+#       minutes: 15

@@ -1,0 +1,21 @@
+FROM docker.io/library/node:22-slim AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY tsconfig.json build.mjs ./
+COPY src ./src
+COPY static ./static
+RUN npm run build && npm prune --omit=dev
+
+FROM docker.io/library/node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production \
+    MONOLOGUE_DB_PATH=/data/monologue.db \
+    MONOLOGUE_PORT=4817
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY package.json ./
+VOLUME /data
+EXPOSE 4817
+USER node
+CMD ["node", "dist/server.js"]

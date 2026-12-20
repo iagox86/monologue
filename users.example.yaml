@@ -1,0 +1,8 @@
+# Copy to <data dir>/users.yaml (or set MONOLOGUE_USERS_FILE) to turn on multi-user mode.
+# Each key is the value your reverse proxy puts in the header (default: X-Remote-User), case-insensitive.
+# Edits are picked up without a restart. Every user gets their own database: data/users/<id>/monologue.db.
+# header: x-remote-user
+users:
+  ron: { name: Ron }
+  anna: {}
+  # bob: { db: /data/monologue.db }   # reuse an existing database file (e.g. your pre-multi-user one)
