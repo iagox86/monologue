@@ -91,3 +91,6 @@ Edits are picked up within a minute; mistakes show in Settings and the simple Se
 Layout and conventions for contributors (human or AI) are in `AGENT.md`. To add a lesson module, see "Adding a module" there.
 
 Pre-1.0 there are no database migrations: on a schema change set `MONOLOGUE_ALLOW_RESET=1` once to wipe the DB.
+
+## License
+MIT, see `LICENSE`. The French dictionary the app downloads at runtime (Wiktionary via kaikki.org) is CC BY-SA and is not part of this repo.
