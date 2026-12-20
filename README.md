@@ -33,6 +33,7 @@ Free-form still work; the French and improv modules report that the model is una
 The app speaks plain HTTP and does no login of its own: put it behind a reverse proxy that authenticates people
 (and gives you HTTPS, which PWAs, service workers and push require). A GitHub Actions workflow
 (`.github/workflows/container.yml`) builds the image and pushes it to `ghcr.io/<owner>/<repo>` on every push to `main`.
+Ready-made configs are in `deploy/`: a Podman Quadlet with auto-update (`monologue.container`) and `compose.yaml`.
 Set `MONOLOGUE_TZ` in the container: "10pm" and the 3am day boundary use it.
 
 ### Multiple users

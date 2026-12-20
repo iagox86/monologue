@@ -1,0 +1,17 @@
+# Podman Quadlet (systemd). Install as ~/.config/containers/systemd/monologue.container, then:
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now podman-auto-update.timer monologue.service
+# Run `loginctl enable-linger $USER` so it keeps running when you're logged out.
+[Container]
+Image=ghcr.io/iagox86/monologue:latest
+AutoUpdate=registry
+PublishPort=4817:4817
+Volume=monologue-data:/data
+EnvironmentFile=%h/monologue/monologue.env
+Environment=MONOLOGUE_TZ=America/Los_Angeles
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

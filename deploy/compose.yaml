@@ -1,0 +1,17 @@
+# podman compose up -d   (or: docker compose up -d)
+# Put monologue.env (see monologue.env.example) next to this file.
+# Bind to 127.0.0.1 when a reverse proxy on the same host fronts it, so nothing else can reach the port
+# (the app trusts the proxy's user header).
+services:
+  monologue:
+    image: ghcr.io/iagox86/monologue:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4817:4817"
+    env_file: monologue.env
+    environment:
+      MONOLOGUE_TZ: America/Los_Angeles
+    volumes:
+      - monologue-data:/data
+volumes:
+  monologue-data:
