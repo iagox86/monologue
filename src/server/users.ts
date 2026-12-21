@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { parse } from 'yaml';
 import { config } from './config.ts';
 import { openDb } from './db.ts';
 import { ensureModuleSchemas } from './modules/registry.ts';
@@ -13,92 +12,58 @@ export interface User {
   dbPath: string;
 }
 
-const ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-
-export const usersPath = () => config.usersFile ?? path.join(config.dataDir, 'users.yaml');
+const usersDir = () => path.join(config.dataDir, 'users');
 
 /**
- * users.yaml:
- *   header: x-remote-user        # optional; default from MONOLOGUE_USER_HEADER
- *   users:
- *     ron: { name: Ron }         # key = the value your proxy sends in the header (case-insensitive)
- *     anna: {}
- *     bob: { db: /data/old.db }  # optional: use an existing database file
- * `users` may also be a plain list: [ron, anna].
+ * Header value -> directory name. Lowercased; anything outside [a-z0-9_-] (including "." and "~") becomes
+ * ~<hex of its utf-8 bytes>, so the result is always a safe, collision-free single path segment.
  */
-export function parseUsers(text: string, baseDir: string): { header: string; users: User[] } {
-  const doc = parse(text) as { header?: unknown; users?: unknown } | null;
-  if (!doc || typeof doc !== 'object') throw new Error('users file must be a mapping');
-  const header = doc.header === undefined ? config.userHeader : String(doc.header).toLowerCase();
-  const raw = doc.users;
-  const entries: [string, Record<string, unknown>][] = Array.isArray(raw)
-    ? raw.map((k) => [String(k), {}])
-    : raw && typeof raw === 'object'
-      ? Object.entries(raw).map(([k, v]) => [k, (v && typeof v === 'object' ? v : {}) as Record<string, unknown>])
-      : [];
-  if (!entries.length) throw new Error('users file lists no users');
-  const seen = new Set<string>();
-  const users = entries.map(([key, v]) => {
-    const id = key.toLowerCase();
-    if (!ID_RE.test(id)) throw new Error(`bad user id "${key}" (letters, digits, . _ - only)`);
-    if (seen.has(id)) throw new Error(`duplicate user "${id}"`);
-    seen.add(id);
-    const dbPath = typeof v.db === 'string' ? path.resolve(v.db) : path.join(baseDir, 'users', id, 'monologue.db');
-    return { id, name: typeof v.name === 'string' ? v.name : id, dbPath };
-  });
-  return { header, users };
+export function userId(raw: string): string {
+  return [...Buffer.from(raw.trim().toLowerCase())]
+    .map((b) => {
+      const c = String.fromCharCode(b);
+      return /[a-z0-9_-]/.test(c) ? c : `~${b.toString(16).padStart(2, '0')}`;
+    })
+    .join('');
 }
 
-interface Loaded { multi: boolean; header: string; users: Map<string, User> }
-const SINGLE: Loaded = {
-  multi: false,
-  header: config.userHeader,
-  users: new Map([['default', { id: 'default', name: '', dbPath: config.dbPath }]]),
-};
-let cached: { mtime: number; loaded: Loaded } | undefined;
+const DEV_USER: User = { id: 'default', name: 'default', dbPath: config.dbPath };
 
-/** Hot-reloaded by mtime. A broken edit keeps the last good list (an error at first load is fatal). */
-export function loadUsers(): Loaded {
-  if (config.dev) return SINGLE;
-  const file = usersPath();
-  let st: fs.Stats;
-  try {
-    st = fs.statSync(file);
-  } catch {
-    return SINGLE; // no file: single-user mode, header ignored
-  }
-  if (cached?.mtime === st.mtimeMs) return cached.loaded;
-  try {
-    const p = parseUsers(fs.readFileSync(file, 'utf8'), config.dataDir);
-    cached = { mtime: st.mtimeMs, loaded: { multi: true, header: p.header, users: new Map(p.users.map((u) => [u.id, u])) } };
-  } catch (e) {
-    if (!cached) throw new Error(`${file}: ${(e as Error).message}`);
-    console.error(`${file}: ${(e as Error).message} (keeping the previous user list)`);
-    cached = { ...cached, mtime: st.mtimeMs };
-  }
-  return cached.loaded;
-}
-
+/**
+ * Identity comes from a header the reverse proxy sets (Authentik: X-authentik-username). The app trusts it:
+ * the proxy must overwrite it on every request. A user is created the first time they appear.
+ * In dev mode there is just the one default user and no header is needed.
+ */
 export function resolveUser(headers: Record<string, string | string[] | undefined>): { user?: User; status: number; error?: string } {
-  const l = loadUsers();
-  if (!l.multi) return { user: l.users.get('default')!, status: 200 };
-  const h = headers[l.header];
-  const v = (Array.isArray(h) ? h[0] : h)?.trim().toLowerCase();
-  if (!v) return { status: 401, error: `missing ${l.header} header` };
-  const user = l.users.get(v);
-  return user ? { user, status: 200 } : { status: 403, error: 'unknown user' };
+  if (config.dev) return { user: DEV_USER, status: 200 };
+  const h = headers[config.userHeader];
+  const raw = (Array.isArray(h) ? h[0] : h)?.trim();
+  if (!raw) return { status: 401, error: `missing ${config.userHeader} header` };
+  if (raw.length > 100) return { status: 400, error: 'user name too long' };
+  const id = userId(raw);
+  return { user: { id, name: raw, dbPath: path.join(usersDir(), id, 'monologue.db') }, status: 200 };
 }
 
-// One database per user; opening one also brings its module tables up to date.
-const dbs = new Map<string, DatabaseSync>();
+// One database per user, opened on first use; opening one also brings its module tables up to date.
+const dbs = new Map<string, { user: User; db: DatabaseSync }>();
 export function userDb(u: User): DatabaseSync {
-  let d = dbs.get(u.id);
-  if (!d) {
-    d = openDb(u.dbPath);
+  let e = dbs.get(u.id);
+  if (!e) {
+    const d = openDb(u.dbPath);
     ensureModuleSchemas(d);
-    dbs.set(u.id, d);
+    dbs.set(u.id, (e = { user: u, db: d }));
   }
-  return d;
+  return e.db;
+}
+
+/** Open the users that already exist on disk, so reminders and planning cover them before they next visit. */
+export function openKnownUsers() {
+  if (config.dev) return void userDb(DEV_USER);
+  if (!fs.existsSync(usersDir())) return;
+  for (const id of fs.readdirSync(usersDir())) {
+    const dbPath = path.join(usersDir(), id, 'monologue.db');
+    if (fs.existsSync(dbPath)) userDb({ id, name: id, dbPath });
+  }
 }
 
 const als = new AsyncLocalStorage<User>();
@@ -120,7 +85,7 @@ export const db = {
 } as unknown as DatabaseSync;
 
 export async function forEachUser(fn: (u: User) => Promise<void> | void): Promise<void> {
-  for (const u of loadUsers().users.values()) {
+  for (const { user: u } of [...dbs.values()]) {
     try {
       await als.run(u, () => fn(u));
     } catch (e) {
@@ -130,6 +95,6 @@ export async function forEachUser(fn: (u: User) => Promise<void> | void): Promis
 }
 
 export function closeAll() {
-  for (const d of dbs.values()) d.close();
+  for (const e of dbs.values()) e.db.close();
   dbs.clear();
 }

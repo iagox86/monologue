@@ -4,8 +4,8 @@ Guide for AI coding agents. Humans: see `README.md`; spec: `REQUIREMENTS.md`.
 
 ## What this is
 Single-origin PWA (vanilla TS client) + Fastify/TypeScript server on `node:sqlite`. Daily-practice streak,
-offline lessons, an event log that feeds lesson planning, and pluggable lesson modules. Multi-user via a
-reverse-proxy header; one SQLite DB per user.
+offline lessons, an event log that feeds lesson planning, and pluggable lesson modules. Multi-user by trusting a
+reverse-proxy header (Authentik's `X-authentik-username`); users are created on first sight, one SQLite DB each.
 
 ## Commands
 - `npm run typecheck` · `npm test` (60+ tests, `node --test` on .ts directly) · `npm run build` (esbuild → `dist/`)
@@ -15,7 +15,7 @@ reverse-proxy header; one SQLite DB per user.
 ## Layout
 - `src/shared/` pure logic used by both sides, with tests: `day.ts` (3am logical day), `streak.ts` (freeze rules),
   `schedule.ts`, `memdeck.ts`, `frtext.ts`, `types.ts` (Settings, Plan*, sync types).
-- `src/server/`: `index.ts` (wiring, per-request user hook), `users.ts` (users.yaml, per-user DB, AsyncLocalStorage),
+- `src/server/`: `index.ts` (wiring, per-request user hook), `users.ts` (header → user, per-user DB, AsyncLocalStorage),
   `db.ts` (core schema), `sync.ts` (events/practice/settings/streak routes), `planner.ts` + `plans.ts`
   (plans.yaml → per-day lesson plans), `push.ts`, `llm.ts`, `config.ts`.
 - `src/server/modules/`: `registry.ts` plus one file per module (`freeform`, `improv`, `memdeck`, `frenchimprov`) and

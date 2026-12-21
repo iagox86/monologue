@@ -2,7 +2,7 @@ import Fastify from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { config } from './config.ts';
 import { SCHEMA_VERSION } from './db.ts';
-import { closeAll, db, loadUsers, resolveUser, runAs, userDb } from './users.ts';
+import { closeAll, db, openKnownUsers, resolveUser, runAs } from './users.ts';
 import { registerSync } from './sync.ts';
 import { setupPush } from './push.ts';
 import { setupModules } from './modules/registry.ts';
@@ -36,9 +36,8 @@ setupModules(app, db, (moduleId) => scheduleReplan(db, app, false, moduleId));
 registerSync(app, db);
 setupPush(app, db);
 
-// Open every user's database now, so a bad users file or schema fails at startup, not on first request.
-loadUsers();
-for (const u of loadUsers().users.values()) userDb(u);
+// Open existing users' databases now, so a bad schema fails at startup and their planning/reminders run.
+openKnownUsers();
 startPlanner(db, app);
 
 await app.register(fastifyStatic, { root: config.publicDir });

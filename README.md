@@ -31,7 +31,7 @@ Free-form still work; the French and improv modules report that the model is una
     podman run -d -p 4817:4817 -v monologue-data:/data --env-file monologue.env monologue
 
 **Mount one volume at `/data`; that is all the container needs.** It keeps everything there: databases,
-`plans.yaml`, `users.yaml`, imported books and the French dictionary cache. The paths are fixed inside the image;
+`plans.yaml`, imported books and the French dictionary cache. The paths are fixed inside the image;
 there is nothing to configure. The only required settings are the LLM variables (and `TZ`).
 
 The app speaks plain HTTP and does no login of its own: put it behind a reverse proxy that authenticates people
@@ -40,15 +40,17 @@ The app speaks plain HTTP and does no login of its own: put it behind a reverse 
 Ready-made configs are in `deploy/`: a Podman Quadlet with auto-update (`monologue.container`) and `compose.yaml`.
 Set `TZ` in the container: "10pm" and the 3am day boundary use it.
 
-### Multiple users
-Put a `users.yaml` in the data dir (see `users.example.yaml`). The proxy sets a header (default `X-Remote-User`)
-to the user's key and the app trusts it. Each user gets their own database (settings, streak, books, push
-subscriptions, plans); the LLM gateway, `plans.yaml` and the French dictionary are shared. A missing header gives
-401, an unknown user 403. With no users file there is a single user and the header is ignored.
+### Users
+The app has no accounts or user list. Your reverse proxy authenticates people and sets a header with the
+username (default `X-authentik-username`, as Authentik's proxy provider does; change it with `MONOLOGUE_USER_HEADER`).
+The app trusts it: the first request from a new name creates that user, with their own database under
+`<data dir>/users/<name>/` (settings, streak, books, push subscriptions, plans). The LLM gateway, `plans.yaml`
+and the French dictionary are shared. A request without the header gets 401.
 
-- Only the proxy may reach the app's port, and it must overwrite the header on every request, or anyone could pass as anyone.
+- Only the proxy may reach the app's port, and it must set/overwrite the header on every request, or anyone could pass as anyone.
 - Users sharing one browser profile share its offline cache; use separate profiles or devices.
-- `bin/monologue --dev` (or `MONOLOGUE_DEV=1`) ignores the users file and header and listens on 127.0.0.1 unless `MONOLOGUE_HOST` is set.
+- `bin/monologue --dev` (or `MONOLOGUE_DEV=1`) skips the header and runs as one default user (database `MONOLOGUE_DB_PATH`);
+  it listens on 127.0.0.1 unless `MONOLOGUE_HOST` is set.
 
 ## Configuration
 Settings go in `monologue.env` (gitignored; `bin/monologue` loads it, or use `--env-file` with podman). Real
@@ -57,14 +59,14 @@ environment variables win over the file. Everything is listed in `monologue.env.
 | Variable | Default | Purpose |
 |---|---|---|
 | `MONOLOGUE_PORT` / `MONOLOGUE_HOST` | 4817 / 0.0.0.0 | listen address |
-| `MONOLOGUE_DB_PATH` | `./data/monologue.db` | outside a container only; the image fixes it at `/data/monologue.db` |
-| `MONOLOGUE_DATA_DIR` | dir of the DB (`/data` in the image) | books, dictionary cache, `plans.yaml`, `users.yaml`, per-user DBs |
+| `MONOLOGUE_DB_PATH` | `./data/monologue.db` | dev mode only (the default user's DB) |
+| `MONOLOGUE_DATA_DIR` | dir of the DB (`/data` in the image) | books, dictionary cache, `plans.yaml`, per-user DBs |
 | `TZ` | system zone | reminder hour and day boundary |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | – | any OpenAI-compatible endpoint |
 | `LLM_REASONING_TOKENS` | 12000 | extra `max_tokens` for reasoning models (0 for others) |
 | `FRENCH_LLM_MODEL` | `LLM_MODEL` | model for translations/glosses |
-| `MONOLOGUE_PLANS_FILE`, `MONOLOGUE_USERS_FILE` | `<data dir>/plans.yaml`, `<data dir>/users.yaml` | rarely needed; just put the files in the data dir |
-| `MONOLOGUE_USER_HEADER` | `x-remote-user` | header carrying the user |
+| `MONOLOGUE_PLANS_FILE` | `<data dir>/plans.yaml` | rarely needed; just put the file in the data dir |
+| `MONOLOGUE_USER_HEADER` | `x-authentik-username` | header carrying the user |
 | `MONOLOGUE_VAPID_SUBJECT` | generic `mailto:` placeholder | sent to push services; don't use a real address |
 | `MONOLOGUE_ALLOW_RESET=1` | off | wipe a database whose schema is out of date (pre-1.0 only) |
 

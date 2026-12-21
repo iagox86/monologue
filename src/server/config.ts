@@ -15,9 +15,8 @@ export const config = {
   dbPath,
   // Other persistent files (imported books, caches) live here.
   dataDir: path.resolve(env.MONOLOGUE_DATA_DIR ?? path.dirname(dbPath)),
-  /** Multi-user: header set by the reverse proxy, and the list of users. Without the file: single user. */
-  userHeader: (env.MONOLOGUE_USER_HEADER || 'x-remote-user').toLowerCase(),
-  usersFile: env.MONOLOGUE_USERS_FILE || undefined,
+  /** Who is calling: the reverse proxy sets this header (default is Authentik's). Trusted as is. */
+  userHeader: (env.MONOLOGUE_USER_HEADER || 'x-authentik-username').toLowerCase(),
   token: env.MONOLOGUE_TOKEN || undefined,
   tz: env.TZ || undefined, // standard TZ; unset = the system zone
   vapidSubject: env.MONOLOGUE_VAPID_SUBJECT ?? 'mailto:admin@monologue.invalid',

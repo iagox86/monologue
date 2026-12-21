@@ -1,20 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseUsers } from './users.ts';
+import { userId } from './users.ts';
 
-test('users: mapping, list, db override', () => {
-  const m = parseUsers('users:\n  Ron: { name: Ron R }\n  anna: {}\n  old: { db: /x/y.db }\n', '/data');
-  assert.deepEqual(m.users.map((u) => u.id), ['ron', 'anna', 'old']);
-  assert.equal(m.users[0].name, 'Ron R');
-  assert.equal(m.users[1].dbPath, '/data/users/anna/monologue.db');
-  assert.equal(m.users[2].dbPath, '/x/y.db');
-  assert.equal(parseUsers('users: [a, b]', '/d').users.length, 2);
-  assert.equal(parseUsers('header: X-User\nusers: [a]', '/d').header, 'x-user');
+test('userId: plain names pass through, lowercased', () => {
+  assert.equal(userId('ron'), 'ron');
+  assert.equal(userId('  Ron_B-2 '), 'ron_b-2');
 });
 
-test('users: rejects unsafe or empty', () => {
-  assert.throws(() => parseUsers('users: ["../evil"]', '/d'), /bad user id/);
-  assert.throws(() => parseUsers('users: [a, A]', '/d'), /duplicate/);
-  assert.throws(() => parseUsers('users: []', '/d'), /no users/);
-  assert.throws(() => parseUsers('', '/d'));
+test('userId: unsafe characters are escaped, never a path', () => {
+  for (const evil of ['../etc', '..', '.', 'a/b', 'a\\b', 'x\0y', '~', 'é@x.com']) {
+    const id = userId(evil);
+    assert.match(id, /^[a-z0-9_~-]+$/, evil);
+    assert.ok(!id.includes('.') && !id.includes('/'), evil);
+  }
+  assert.equal(userId('a@b.c'), 'a~40b~2ec');
+});
+
+test('userId: distinct names stay distinct', () => {
+  assert.notEqual(userId('a~40b'), userId('a@b'));
+  assert.notEqual(userId('a.b'), userId('a_b'));
 });

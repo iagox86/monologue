@@ -286,4 +286,4 @@ domain, ~24k words, 288 paragraphs of which ~253 are the story).
 
 ## Multi-user (added)
 
-Identity comes from a reverse-proxy header mapped through `users.yaml`; one SQLite database per user; shared LLM, plans file and dictionary. Requests and background jobs (planner, reminders) run in a per-user context (`src/server/users.ts`).
+No user list: the reverse proxy sets a username header (default `X-authentik-username`) and the app trusts it, creating the user's own SQLite database on first sight. Shared: LLM, plans file, dictionary. Requests and background jobs (planner, reminders) run in a per-user context (`src/server/users.ts`). `--dev` uses one default user.

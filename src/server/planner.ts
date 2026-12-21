@@ -136,7 +136,11 @@ export function startPlanner(db: DatabaseSync, app: FastifyInstance) {
   void run();
   // Cheap when nothing changed; picks up the day rolling over and edits to the plans file.
   setInterval(run, 60_000).unref();
-  app.get('/api/plan', async () => getPlan(db));
+  app.get('/api/plan', async () => {
+    // A user seen for the first time has no plan yet; build it now rather than at the next minute tick.
+    if (!db.prepare('SELECT 1 FROM core_plan WHERE day = ?').get(serverToday(db))) await ensurePlans(db);
+    return getPlan(db);
+  });
   // An extra, on-demand lesson for any offline module (e.g. the user picks one by hand).
   app.get('/api/lessons/:module', async (req, reply) => {
     const m = getModule((req.params as { module: string }).module);
