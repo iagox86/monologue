@@ -259,7 +259,7 @@ function render() {
     .join('');
 
   root.innerHTML = `
-    <h1>Monologue</h1>
+    <h1 class="brand"><img src="/icon.svg" alt="" width="36" height="36"> Monologue</h1>
     <div class="big">🔥 ${info.streak}</div>
     <p class="muted">day streak · best ${info.best} · ${freeze}</p>
     <div class="bar"><div style="width:${pct}%"></div></div>

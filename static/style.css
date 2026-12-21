@@ -136,3 +136,6 @@ button:not(:disabled):active { transform: translateY(1px); }
 .msg.aside.assistant { align-self: flex-start; color: #e8ebf2; background: #232d42; }
 #fi-aside.on { background: #f2c14e; color: #1d2433; }
 form.row #fi-aside { padding: .6rem .8rem; }
+
+.brand { display: flex; align-items: center; gap: .6rem; }
+.brand img { border-radius: 8px; }

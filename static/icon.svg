@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="#1d2433"/><text x="256" y="350" font-family="Georgia,serif" font-size="300" text-anchor="middle" fill="#f2c14e">M</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Monologue</title>
+  <!-- Full-bleed background so the icon works masked (Android crops to a circle/squircle); art stays in the middle ~80%. -->
+  <rect width="512" height="512" fill="#1d2433"/>
+  <!-- paper -->
+  <g transform="rotate(-4 245 260)">
+    <rect x="112" y="108" width="250" height="306" rx="14" fill="#000" opacity=".25" transform="translate(7 9)"/>
+    <rect x="112" y="108" width="250" height="306" rx="14" fill="#f4ead5"/>
+    <g stroke="#b9ad92" stroke-width="8" stroke-linecap="round">
+      <path d="M146 162h182M146 200h150M146 238h172"/>
+    </g>
+    <!-- fresh ink: a cursive flourish the pen is still writing -->
+    <path d="M146 318c18-34 34-34 44-6s26 28 38-2 24-30 36-4 24 24 34 8" fill="none" stroke="#1d2433" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- quill: nib at the end of the flourish, feather up and to the right -->
+  <g transform="translate(300 332) rotate(-48)">
+    <path d="M66 0C118-56 236-72 266-8 240 20 140 30 66 3Z" fill="#f2c14e"/>
+    <path d="M100 -4C150-36 215-42 250-12" fill="none" stroke="#d99f1c" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+    <path d="M0 0L52-6 270-8 52 6Z" fill="#8a5a12"/>
+    <path d="M0 0L34-5 34 5Z" fill="#1d2433"/>
+  </g>
+</svg>
