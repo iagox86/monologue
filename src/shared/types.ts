@@ -47,6 +47,8 @@ export interface SyncResponse {
   /** Changes whenever the plan does; the client refetches /api/plan on change. */
   planVersion: string;
   serverTime: number;
+  /** Who the proxy says this is; null in dev mode. */
+  user: string | null;
 }
 
 /** A self-contained lesson. `data` is module-specific and versioned by `v`. */

@@ -196,6 +196,7 @@ function render() {
     const s = state.settings;
     root.innerHTML = `
       <h1>Settings</h1>
+      ${state.user ? `<p class="muted">Signed in as <b>${esc(state.user)}</b></p>` : ''}
       <label>Daily goal (minutes) <input type="number" min="1" max="240" data-set="goalMinutes" value="${s.goalMinutes}"></label>
       <label>Day starts at (hour, 0–12) <input type="number" min="0" max="12" data-set="dayStartHour" value="${s.dayStartHour}"></label>
       <label>Reminder hour (0–23) <input type="number" min="0" max="23" data-set="reminderHour" value="${s.reminderHour}"></label>
@@ -259,7 +260,7 @@ function render() {
     .join('');
 
   root.innerHTML = `
-    <h1 class="brand"><img src="/icon.svg" alt="" width="36" height="36"> Monologue</h1>
+    <h1 class="brand"><img src="/icon.svg" alt="" width="36" height="36"> Monologue${state.user ? `<span class="who">${esc(state.user)}</span>` : ''}</h1>
     <div class="big">🔥 ${info.streak}</div>
     <p class="muted">day streak · best ${info.best} · ${freeze}</p>
     <div class="bar"><div style="width:${pct}%"></div></div>

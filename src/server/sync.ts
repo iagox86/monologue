@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { DatabaseSync } from 'node:sqlite';
 import { config } from './config.ts';
+import { currentUser } from './users.ts';
 import { getSettings, updateSettings } from './settings.ts';
 import { getModule } from './modules/registry.ts';
 import { getPlan, scheduleReplan } from './planner.ts';
@@ -95,6 +96,7 @@ export function registerSync(app: FastifyInstance, db: DatabaseSync) {
       others: practiceTotals(db, b.deviceId),
       planVersion: getPlan(db).version,
       serverTime: now,
+      user: config.dev ? null : currentUser().name,
     };
     return res;
   });

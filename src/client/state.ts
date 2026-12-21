@@ -22,6 +22,7 @@ export const state = {
   planVersion: '',
   planSource: 'settings' as 'file' | 'settings',
   planError: undefined as string | undefined,
+  user: null as string | null,
   /** Practice ms per module today (decides which steps of the plan are done). */
   modToday: { day: '', ms: {} as Record<string, number> },
   /** "Learn from this lesson": stamped on every event emitted. Reset to true after each lesson. */
@@ -49,6 +50,7 @@ export async function init() {
   state.planVersion = usable ? ((await kvGet<string>('planVersion')) ?? '') : '';
   state.planSource = (await kvGet<'file' | 'settings'>('planSource')) ?? 'settings';
   state.planError = await kvGet<string>('planError');
+  state.user = (await kvGet<string>('user')) ?? null;
   const mt = await kvGet<typeof state.modToday>('modToday');
   state.modToday = mt && mt.day === today() ? mt : { day: today(), ms: {} };
   state.pending = (await outboxAll()).length;
@@ -111,6 +113,7 @@ export async function sync() {
     state.pending = (await outboxAll()).length;
     state.settings = res.settings;
     state.others = res.others;
+    state.user = res.user;
     state.lastSync = Date.now();
     state.syncError = null;
     if (res.planVersion !== state.planVersion) {
@@ -124,7 +127,7 @@ export async function sync() {
         await Promise.all([kvSet('plan', plan.days), kvSet('planVersion', plan.version), kvSet('planSource', plan.source), kvSet('planError', plan.error ?? null)]);
       }
     }
-    await Promise.all([kvSet('settings', res.settings), kvSet('others', res.others), kvSet('lastSync', state.lastSync)]);
+    await Promise.all([kvSet('settings', res.settings), kvSet('others', res.others), kvSet('lastSync', state.lastSync), kvSet('user', res.user)]);
   } catch (e) {
     state.syncError = (e as Error).message;
   } finally {

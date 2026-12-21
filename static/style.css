@@ -139,3 +139,4 @@ form.row #fi-aside { padding: .6rem .8rem; }
 
 .brand { display: flex; align-items: center; gap: .6rem; }
 .brand img { border-radius: 8px; }
+.brand .who { margin-left: auto; font-size: .8rem; font-weight: 400; color: #9aa4b8; }
