@@ -1,5 +1,6 @@
 # podman compose up -d   (or: docker compose up -d)
-# Put monologue.env (see monologue.env.example) next to this file.
+# Put monologue.env (see monologue.env.example) next to this file. Everything the app stores goes in ./data
+# (databases, users.yaml, plans.yaml, ...); it must be writable by uid 1000:  mkdir data && chown 1000:1000 data
 # Bind to 127.0.0.1 when a reverse proxy on the same host fronts it, so nothing else can reach the port
 # (the app trusts the proxy's user header).
 services:
@@ -12,6 +13,4 @@ services:
     environment:
       TZ: America/Los_Angeles
     volumes:
-      - monologue-data:/data
-volumes:
-  monologue-data:
+      - ./data:/data

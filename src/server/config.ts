@@ -28,7 +28,7 @@ export const config = {
     model: env.LLM_MODEL,
     // Extra tokens added to every request's max_tokens: reasoning models spend part of the
     // budget thinking before they answer. Set 0 for non-reasoning models.
-    reasoningTokens: Number(env.LLM_REASONING_TOKENS ?? 3000),
+    reasoningTokens: Number(env.LLM_REASONING_TOKENS ?? 12000),
     timeoutMs: Number(env.LLM_TIMEOUT_MS ?? 90_000),
   },
   french: {

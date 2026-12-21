@@ -30,6 +30,10 @@ Free-form still work; the French and improv modules report that the model is una
     podman build -t monologue -f Containerfile .
     podman run -d -p 4817:4817 -v monologue-data:/data --env-file monologue.env monologue
 
+**Mount one volume at `/data`; that is all the container needs.** It keeps everything there: databases,
+`plans.yaml`, `users.yaml`, imported books and the French dictionary cache. The paths are fixed inside the image;
+there is nothing to configure. The only required settings are the LLM variables (and `TZ`).
+
 The app speaks plain HTTP and does no login of its own: put it behind a reverse proxy that authenticates people
 (and gives you HTTPS, which PWAs, service workers and push require). A GitHub Actions workflow
 (`.github/workflows/container.yml`) builds the image and pushes it to `ghcr.io/<owner>/<repo>` on every push to `main`.
@@ -53,13 +57,13 @@ environment variables win over the file. Everything is listed in `monologue.env.
 | Variable | Default | Purpose |
 |---|---|---|
 | `MONOLOGUE_PORT` / `MONOLOGUE_HOST` | 4817 / 0.0.0.0 | listen address |
-| `MONOLOGUE_DB_PATH` | `./data/monologue.db` (`/data/…` in the image) | single-user DB; other files live beside it |
-| `MONOLOGUE_DATA_DIR` | dir of the DB | books, dictionary cache, `plans.yaml`, `users.yaml`, per-user DBs |
+| `MONOLOGUE_DB_PATH` | `./data/monologue.db` | outside a container only; the image fixes it at `/data/monologue.db` |
+| `MONOLOGUE_DATA_DIR` | dir of the DB (`/data` in the image) | books, dictionary cache, `plans.yaml`, `users.yaml`, per-user DBs |
 | `TZ` | system zone | reminder hour and day boundary |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | – | any OpenAI-compatible endpoint |
-| `LLM_REASONING_TOKENS` | 3000 | extra `max_tokens` for reasoning models (0 for others) |
+| `LLM_REASONING_TOKENS` | 12000 | extra `max_tokens` for reasoning models (0 for others) |
 | `FRENCH_LLM_MODEL` | `LLM_MODEL` | model for translations/glosses |
-| `MONOLOGUE_PLANS_FILE`, `MONOLOGUE_USERS_FILE` | `<data dir>/…yaml` | override file locations |
+| `MONOLOGUE_PLANS_FILE`, `MONOLOGUE_USERS_FILE` | `<data dir>/plans.yaml`, `<data dir>/users.yaml` | rarely needed; just put the files in the data dir |
 | `MONOLOGUE_USER_HEADER` | `x-remote-user` | header carrying the user |
 | `MONOLOGUE_VAPID_SUBJECT` | generic `mailto:` placeholder | sent to push services; don't use a real address |
 | `MONOLOGUE_ALLOW_RESET=1` | off | wipe a database whose schema is out of date (pre-1.0 only) |

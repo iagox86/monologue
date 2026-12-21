@@ -1,12 +1,17 @@
 # Podman Quadlet (systemd). Install as ~/.config/containers/systemd/monologue.container, then:
+#   mkdir -p ~/monologue/data
 #   systemctl --user daemon-reload
-#   systemctl --user enable --now podman-auto-update.timer monologue.service
+#   systemctl --user enable --now monologue.service podman-auto-update.timer
 # Run `loginctl enable-linger $USER` so it keeps running when you're logged out.
+#
+# Everything the app stores is under /data. It is bind-mounted from ~/monologue/data so you can drop
+# users.yaml / plans.yaml there; keep-id maps the container's user (uid 1000) to you so it can write.
 [Container]
 Image=ghcr.io/iagox86/monologue:latest
 AutoUpdate=registry
 PublishPort=4817:4817
-Volume=monologue-data:/data
+Volume=%h/monologue/data:/data:Z
+UserNS=keep-id:uid=1000,gid=1000
 EnvironmentFile=%h/monologue/monologue.env
 Environment=TZ=America/Los_Angeles
 

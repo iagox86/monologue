@@ -38,7 +38,7 @@ reverse-proxy header; one SQLite DB per user.
 - **Modules.** Server `ServerModule` (`modules/types.ts`): `id`, `offline`, `createSchema`/`migrate`/`schemaVersion`,
   `planLesson`, `ingestEvents`, `routes` (mounted at `/api/m/<id>/`). Client `ClientModule` (`client/modules/types.ts`):
   `mount(el, ctx)` → `{cleanup, onFinish}`. Module tables must be named `mod_<id>_*`.
-- **LLM.** `llm.ts` `chat()` against an OpenAI-compatible endpoint. Reasoning models need `LLM_REASONING_TOKENS`
+- **LLM.** `llm.ts` `chat()` against an OpenAI-compatible endpoint. Reasoning models need `LLM_REASONING_TOKENS` (default 12000)
   headroom. For structured output use tagged lines (`@tag text`), not JSON — models break JSON on unescaped quotes
   in dialogue.
 - **French.** epub import → paragraphs → `Intl.Segmenter` tokenizing → dictionary from a cached kaikki.org
