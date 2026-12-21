@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { config } from './config.ts';
 import { SCHEMA_VERSION } from './db.ts';
@@ -8,7 +8,15 @@ import { setupPush } from './push.ts';
 import { setupModules } from './modules/registry.ts';
 import { scheduleReplan, startPlanner } from './planner.ts';
 
-const app = Fastify({ logger: true });
+const verbose = ['debug', 'trace'].includes(config.logLevel);
+const app = Fastify({
+  logger: { level: config.logLevel },
+  logController: new LogController({ disableRequestLogging: !verbose }),
+});
+// Per-request lines are off by default; failures are not.
+app.addHook('onError', async (req, _reply, err) => {
+  if (!verbose && ((err as { statusCode?: number }).statusCode ?? 500) >= 500) req.log.error({ err, url: req.url }, 'request failed');
+});
 
 if (config.token) {
   app.addHook('onRequest', async (req, reply) => {
@@ -47,4 +55,4 @@ process.on('SIGTERM', close);
 process.on('SIGINT', close);
 
 await app.listen({ port: config.port, host: config.host });
-if (config.dev) app.log.warn('dev mode: single default user, users file and header ignored');
+if (config.dev) app.log.warn('dev mode: one default user, no auth header needed');

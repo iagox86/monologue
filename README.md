@@ -68,6 +68,7 @@ environment variables win over the file. Everything is listed in `monologue.env.
 | `MONOLOGUE_PLANS_FILE` | `<data dir>/plans.yaml` | rarely needed; just put the file in the data dir |
 | `MONOLOGUE_USER_HEADER` | `x-authentik-username` | header carrying the user |
 | `MONOLOGUE_VAPID_SUBJECT` | generic `mailto:` placeholder | sent to push services; don't use a real address |
+| `MONOLOGUE_LOG_LEVEL` | `info` | `warn` for quiet; per-request lines only at `debug` |
 | `MONOLOGUE_ALLOW_RESET=1` | off | wipe a database whose schema is out of date (pre-1.0 only) |
 
 ## Lesson plans

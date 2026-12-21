@@ -39,6 +39,8 @@ export const config = {
   },
   /** Lesson plans (what each day's lessons are). Default: <data dir>/plans.yaml. */
   plansFile: env.MONOLOGUE_PLANS_FILE || undefined,
+  /** fatal|error|warn|info|debug|trace. Per-request lines appear only at debug and below. */
+  logLevel: env.MONOLOGUE_LOG_LEVEL || 'info',
   allowReset: env.MONOLOGUE_ALLOW_RESET === '1',
   // Resolved next to the bundled server.js, so it works from any working directory.
   publicDir: path.resolve(env.MONOLOGUE_PUBLIC_DIR ?? path.join(path.dirname(fileURLToPath(import.meta.url)), 'public')),
