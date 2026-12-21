@@ -24,7 +24,7 @@ AI model where useful) to plan future lessons.
 - `MONOLOGUE_DB_PATH` — SQLite file location (default `./data/monologue.db`); must be
   placeable on a mounted volume. All other persistent files (imported books, caches)
   live under `MONOLOGUE_DATA_DIR` (default: directory of the DB file).
-- `MONOLOGUE_PORT`, `MONOLOGUE_TOKEN` (optional), `MONOLOGUE_TZ`.
+- `MONOLOGUE_PORT`, `MONOLOGUE_TOKEN` (optional), `TZ`.
 - `LLM_*` — provider, base URL, model, API key (see §7).
 - Day boundary and goals are user settings stored in the DB, not env.
 

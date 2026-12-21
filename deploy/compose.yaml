@@ -10,7 +10,7 @@ services:
       - "127.0.0.1:4817:4817"
     env_file: monologue.env
     environment:
-      MONOLOGUE_TZ: America/Los_Angeles
+      TZ: America/Los_Angeles
     volumes:
       - monologue-data:/data
 volumes:

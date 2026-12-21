@@ -45,7 +45,7 @@ reverse-proxy header; one SQLite DB per user.
   Wiktionary dump (`<data dir>/french/`, shared) filtered to book vocab → batched LLM translations cached in
   `mod_french_trans`. French improv prompts (`YES_AND`, `MISREAD`, `DONT_OVERCORRECT`) are tuned against a real
   model; change them carefully and re-check live. Asides (`( … )`) are never part of scene history.
-- **Time.** A day is 3am–3am local (`MONOLOGUE_TZ`); use `shared/day.ts`, never raw dates.
+- **Time.** A day is 3am–3am local (`TZ`); use `shared/day.ts`, never raw dates.
 
 ## Adding a module
 1. `src/server/modules/<id>.ts` exporting a `ServerModule`; add to `modules/registry.ts`.

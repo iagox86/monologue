@@ -34,7 +34,7 @@ The app speaks plain HTTP and does no login of its own: put it behind a reverse 
 (and gives you HTTPS, which PWAs, service workers and push require). A GitHub Actions workflow
 (`.github/workflows/container.yml`) builds the image and pushes it to `ghcr.io/<owner>/<repo>` on every push to `main`.
 Ready-made configs are in `deploy/`: a Podman Quadlet with auto-update (`monologue.container`) and `compose.yaml`.
-Set `MONOLOGUE_TZ` in the container: "10pm" and the 3am day boundary use it.
+Set `TZ` in the container: "10pm" and the 3am day boundary use it.
 
 ### Multiple users
 Put a `users.yaml` in the data dir (see `users.example.yaml`). The proxy sets a header (default `X-Remote-User`)
@@ -55,7 +55,7 @@ environment variables win over the file. Everything is listed in `monologue.env.
 | `MONOLOGUE_PORT` / `MONOLOGUE_HOST` | 4817 / 0.0.0.0 | listen address |
 | `MONOLOGUE_DB_PATH` | `./data/monologue.db` (`/data/…` in the image) | single-user DB; other files live beside it |
 | `MONOLOGUE_DATA_DIR` | dir of the DB | books, dictionary cache, `plans.yaml`, `users.yaml`, per-user DBs |
-| `MONOLOGUE_TZ` | system zone | reminder hour and day boundary |
+| `TZ` | system zone | reminder hour and day boundary |
 | `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` | – | any OpenAI-compatible endpoint |
 | `LLM_REASONING_TOKENS` | 3000 | extra `max_tokens` for reasoning models (0 for others) |
 | `FRENCH_LLM_MODEL` | `LLM_MODEL` | model for translations/glosses |

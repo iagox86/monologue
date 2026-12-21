@@ -19,7 +19,7 @@ export const config = {
   userHeader: (env.MONOLOGUE_USER_HEADER || 'x-remote-user').toLowerCase(),
   usersFile: env.MONOLOGUE_USERS_FILE || undefined,
   token: env.MONOLOGUE_TOKEN || undefined,
-  tz: env.MONOLOGUE_TZ || undefined,
+  tz: env.TZ || undefined, // standard TZ; unset = the system zone
   vapidSubject: env.MONOLOGUE_VAPID_SUBJECT ?? 'mailto:admin@monologue.invalid',
   llm: {
     // Any OpenAI-compatible chat-completions endpoint (agentgateway, Ollama, ...).

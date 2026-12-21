@@ -8,7 +8,7 @@ AutoUpdate=registry
 PublishPort=4817:4817
 Volume=monologue-data:/data
 EnvironmentFile=%h/monologue/monologue.env
-Environment=MONOLOGUE_TZ=America/Los_Angeles
+Environment=TZ=America/Los_Angeles
 
 [Service]
 Restart=always
