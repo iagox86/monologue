@@ -89,7 +89,7 @@ A day is an ordered list of lessons. Copy `plans.example.yaml` to `<data dir>/pl
 Edits are picked up within a minute; mistakes show in Settings and the simple Settings schedule applies meanwhile.
 
 ## French reading
-1. Open the French module → **Library** → **Import an .epub** (or `curl -X POST -H 'content-type: application/epub+zip' --data-binary @book.epub http://HOST:4817/api/m/french/import`).
+1. Open the French module → **Library** → **Import a book**. `.epub` and unencrypted `.mobi` work (DRM-protected books don't; for exotic MOBI variants convert with Calibre first). Or `curl -X POST -H 'content-type: application/epub+zip' --data-binary @book.epub http://HOST:4817/api/m/french/import`).
 2. The server prepares the book in the background (the Library shows progress): it downloads a Wiktionary-derived
    French dictionary once (~590 MB, cached in `<data dir>/french/`, trimmed to your books' words) and translates
    ahead as you read.

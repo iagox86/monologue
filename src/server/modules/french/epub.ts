@@ -24,7 +24,7 @@ const norm = (s: string) =>
     .trim();
 
 /** Walk an XHTML document, emitting one entry per block of text. Inline markup (spans, <em>…) is flattened. */
-function extractBlocks(root: Node, out: BookPara[]) {
+export function extractBlocks(root: Node, out: BookPara[]) {
   let buf = '';
   const flush = (heading = false) => {
     const t = norm(buf);

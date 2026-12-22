@@ -377,10 +377,10 @@ export const french: ClientModule = {
       sel = null;
       el.innerHTML = `
         <div class="fr-top"><h2>French library</h2>${data && !data.empty ? '<button class="small ghost" data-fr="reader">Back to reading</button>' : ''}</div>
-        ${data?.empty ? `<p class="${data.empty === 'preparing' ? 'muted' : ''}">${{ 'caught-up': 'You are caught up on this lesson\'s text. A fresh lesson appears after your next sync.', 'no-book': 'Import an .epub to start reading.', preparing: 'Your book is being prepared. This lesson will refresh when it is ready (reload the app to pick it up).', finished: 'You finished this book! Import another.' }[data.empty]}</p>` : ''}
+        ${data?.empty ? `<p class="${data.empty === 'preparing' ? 'muted' : ''}">${{ 'caught-up': 'You are caught up on this lesson\'s text. A fresh lesson appears after your next sync.', 'no-book': 'Import a book (.epub or .mobi) to start reading.', preparing: 'Your book is being prepared. This lesson will refresh when it is ready (reload the app to pick it up).', finished: 'You finished this book! Import another.' }[data.empty]}</p>` : ''}
         <div id="fr-status" class="muted">Loading…</div>
-        <input type="file" id="fr-file" accept=".epub,application/epub+zip" hidden>
-        <button data-fr="pick">Import an .epub</button>
+        <input type="file" id="fr-file" accept=".epub,.mobi,application/epub+zip,application/x-mobipocket-ebook" hidden>
+        <button data-fr="pick">Import a book (.epub / .mobi)</button>
         <p id="fr-msg" class="muted"></p>
         <button class="ghost" data-fr="reload">Reload the app (picks up new lessons)</button>`;
       el.querySelector('#fr-file')!.addEventListener('change', async (e) => {

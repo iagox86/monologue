@@ -12,6 +12,7 @@ import type { LessonPayload } from '../../../shared/types.ts';
 import type { ModuleCtx, PlanCtx, ServerModule, StoredEvent } from '../types.ts';
 import { buildDict, resolve } from './dict.ts';
 import { parseEpub } from './epub.ts';
+import { isMobi, parseMobi } from './mobi.ts';
 import { segmentParagraph, type Sentence } from './text.ts';
 import { glossWords, translateParagraphs, type SentTrans } from './translate.ts';
 import { chat } from '../../llm.ts';
@@ -114,6 +115,8 @@ const BACK_MATTER = /télécharger|bibebook|ebooksgratuits|gutenberg|licence|www
 export function readableRange(paras: { text: string; heading: boolean }[]): { start: number; end: number } {
   // Skip front matter: begin at the first heading in the opening stretch (title page, copyright, ...).
   let start = paras.findIndex((p, i) => i < 60 && p.heading);
+  // Books without heading markup (some MOBI): look for a chapter-like opening line instead.
+  if (start < 0) start = paras.findIndex((p, i) => i < 60 && p.text.length < 80 && /^(prologue|chapitre|partie|premi[eè]re? |\d+\s+\S)/i.test(p.text));
   if (start < 0) start = 0;
   // Stop before boilerplate near the end ("Télécharger la suite", download-site credits).
   let end = paras.length;
@@ -133,7 +136,7 @@ export function importBook(db: DatabaseSync, bytes: Uint8Array): { id: number; e
     | undefined;
   if (ex) return { id: ex.id, existed: true, title: ex.title, paras: ex.n_paras, words: ex.n_words };
 
-  const book = parseEpub(bytes);
+  const book = isMobi(bytes) ? parseMobi(bytes) : parseEpub(bytes);
   const { start, end } = readableRange(book.paras);
   const words = book.paras.slice(start, end).reduce((n, p) => n + p.text.split(/\s+/).length, 0);
   const title = book.title.replace(/^.*? - (?=.)/, (m) => (book.author && m.startsWith(book.author) ? '' : m)) || book.title;
@@ -495,7 +498,7 @@ function routes(app: FastifyInstance, ctx: ModuleCtx) {
 
   app.post('/import', async (req, reply) => {
     const body = req.body as Buffer | undefined;
-    if (!Buffer.isBuffer(body) || body.length < 100) return reply.code(400).send({ error: 'Send the .epub file as the request body (content-type application/epub+zip).' });
+    if (!Buffer.isBuffer(body) || body.length < 100) return reply.code(400).send({ error: 'Send the .epub or .mobi file as the request body.' });
     try {
       const r = importBook(db, new Uint8Array(body));
       void prepare(db, ctx);

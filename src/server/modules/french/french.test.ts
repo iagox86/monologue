@@ -30,6 +30,12 @@ test('front matter and download boilerplate are skipped', () => {
   assert.deepEqual(r, { start: 1, end: 3 });
 });
 
+test('without headings, a chapter-like opening line marks the start', () => {
+  const t = (text: string) => ({ text, heading: false });
+  const r = readableRange([t('Shining'), t('ISBN : 978-2'), t('PREMIÈRE PARTIE EN GUISE D’INTRODUCTION'), t('1 PREMIER ENTRETIEN'), t('Il était une fois, dans un hôtel très long, un homme qui écrivait beaucoup de choses.')]);
+  assert.equal(r.start, 2);
+});
+
 test('importing is idempotent and the title drops the author prefix', () => {
   const db = fresh();
   const bytes = epub(para(1) + para(2));

@@ -19,7 +19,7 @@ reverse-proxy header (Authentik's `X-authentik-username`); users are created on 
   `db.ts` (core schema), `sync.ts` (events/practice/settings/streak routes), `planner.ts` + `plans.ts`
   (plans.yaml → per-day lesson plans), `push.ts`, `llm.ts`, `config.ts`.
 - `src/server/modules/`: `registry.ts` plus one file per module (`freeform`, `improv`, `memdeck`, `frenchimprov`) and
-  `french/` (epub, text, dict, translate, index).
+  `french/` (epub, mobi, text, dict, translate, index).
 - `src/client/`: `app.ts` (shell, timer, history/back, home/settings), `state.ts`, `idb.ts` (IndexedDB kv + outbox),
   `sw.ts` (service worker), `modules/*` (one per module + `registry.ts`).
 - `static/` copied into `dist/public`; `build.mjs` bundles server, client and SW.
