@@ -6,8 +6,15 @@ import {
 import { esc, mmss } from '../util.ts';
 import type { ClientModule, ModuleCtx } from './types.ts';
 
-interface Prefs { feedback: 'immediate' | 'end'; force: boolean }
-const DEFAULT_PREFS: Prefs = { feedback: 'immediate', force: true };
+interface Prefs { feedback: 'immediate' | 'end'; force: boolean; quick: boolean }
+const DEFAULT_PREFS: Prefs = { feedback: 'immediate', force: true, quick: false };
+/** Questions in a shortened run. */
+const QUICK_N = 20;
+const QUICK_LABEL: Partial<Record<LessonKind, string>> = { p2c: 'Position → card', c2p: 'Card → position', mixed: 'Mixed' };
+const QUICK_KINDS = Object.keys(QUICK_LABEL) as LessonKind[];
+
+/** One finished full run, kept for the progress graph. */
+interface RunRecord { ts: number; kind: string; ms: number; n: number; correct: number }
 
 interface MixData {
   questions: Question[];
@@ -119,7 +126,8 @@ export const memdeck: ClientModule = {
     /** A clock that only advances while the tab is visible and focused. */
     let unfocusedMs = 0;
     let lostAt: number | null = null;
-    const focused = () => document.visibilityState === 'visible' && document.hasFocus();
+    const held = () => document.body.classList.contains('held');
+    const focused = () => document.visibilityState === 'visible' && document.hasFocus() && !held();
     const syncFocus = () => {
       const t = performance.now();
       if (!focused() && lostAt === null) lostAt = t;
@@ -129,7 +137,7 @@ export const memdeck: ClientModule = {
       }
     };
     if (!focused()) lostAt = performance.now();
-    for (const ev of ['blur', 'focus']) window.addEventListener(ev, syncFocus);
+    for (const ev of ['blur', 'focus', 'mono-hold']) window.addEventListener(ev, syncFocus);
     document.addEventListener('visibilitychange', syncFocus);
     const activeNow = () => performance.now() - unfocusedMs - (lostAt === null ? 0 : performance.now() - lostAt);
 
@@ -181,11 +189,12 @@ export const memdeck: ClientModule = {
     async function showMenu() {
       activeRun = null;
       clicks.clear();
+      ctx.setTimerPaused(true); // browsing menus isn't practice
       const bests: Record<string, number | undefined> = {};
       for (const l of LESSONS) if (l.best) bests[l.kind] = await ctx.storage.get<number>(`best:${l.kind}`);
       const lessonBtn = (l: (typeof LESSONS)[number]) =>
         `<button class="ghost left lesson" ${reg('l:' + l.kind, () => startLesson(l))}>
-           <b>${esc(l.label)}</b><span class="muted left">${esc(l.sub)}${bests[l.kind] ? ` · best ${mmss(bests[l.kind]! / 1000)}` : ''}</span></button>`;
+           <b>${esc(quickOf(l) ? `${QUICK_LABEL[l.kind]} (${QUICK_N} random)` : l.label)}</b><span class="muted left">${esc(l.sub)}${!quickOf(l) && bests[l.kind] ? ` · best ${mmss(bests[l.kind]! / 1000)}` : ''}</span></button>`;
       screen(`
         ${mix
           ? `<div class="card"><div class="muted left">Today's mix · ${mix.questions.length} questions · ~${ctx.lesson!.estimateMinutes} min</div>
@@ -196,7 +205,9 @@ export const memdeck: ClientModule = {
           ? `<button class="ghost left lesson" ${reg('flash', () => startRun({ id: 'flash', title: 'Flashcards', flash: true, questions: mix.weak.map((w) => ({ t: w.k, pos: w.pos })) }))}>
                <b>Flashcards: weak cards</b><span class="muted left">${mix.weak.length} card${mix.weak.length === 1 ? '' : 's'} you've been missing</span></button>`
           : ''}
+        <label class="row"><input type="checkbox" id="md-quick" ${prefs.quick ? 'checked' : ''}> Short runs: ${QUICK_N} random questions instead of the full deck</label>
         ${LESSONS.map(lessonBtn).join('')}
+        <button class="ghost left lesson" ${reg('progress', () => (enter(), void showProgress()))}><b>Progress</b><span class="muted left">Full-run times over time</span></button>
         <button class="ghost left lesson" ${reg('explain', () => (enter(), showExplainer(toMenu)))}><b>How ACAAN works</b><span class="muted left">Explainer with a worked example</span></button>
         <h2>Settings</h2>
         <label>Show mistakes <select id="md-fb">
@@ -204,6 +215,10 @@ export const memdeck: ClientModule = {
           <option value="end" ${prefs.feedback === 'end' ? 'selected' : ''}>At the end</option></select></label>
         <label class="row"><input type="checkbox" id="md-force" ${prefs.force ? 'checked' : ''}> Re-ask missed questions later in the lesson</label>`);
       el.querySelector('#md-fb')!.addEventListener('change', (e) => savePrefs({ feedback: (e.target as HTMLSelectElement).value as Prefs['feedback'] }));
+      el.querySelector('#md-quick')!.addEventListener('change', (e) => {
+        savePrefs({ quick: (e.target as HTMLInputElement).checked });
+        void showMenu();
+      });
       el.querySelector('#md-force')!.addEventListener('change', (e) => savePrefs({ force: (e.target as HTMLInputElement).checked }));
     }
     function savePrefs(p: Partial<Prefs>) {
@@ -211,8 +226,13 @@ export const memdeck: ClientModule = {
       void ctx.storage.set('prefs', prefs);
     }
 
+    const quickOf = (l: { kind: LessonKind }) => prefs.quick && QUICK_KINDS.includes(l.kind);
+
     async function startLesson(l: (typeof LESSONS)[number]) {
-      const run: Run = { id: l.kind, title: l.label, questions: buildQuestions(l.kind), best: l.best };
+      const quick = quickOf(l);
+      const run: Run = quick
+        ? { id: l.kind, title: `${l.label} (${QUICK_N})`, questions: buildQuestions(l.kind).slice(0, QUICK_N) }
+        : { id: l.kind, title: l.label, questions: buildQuestions(l.kind), best: l.best };
       if (l.kind === 'acaan' && !(await ctx.storage.get<boolean>('acaanSeen'))) {
         void ctx.storage.set('acaanSeen', true);
         enter();
@@ -224,6 +244,7 @@ export const memdeck: ClientModule = {
     // ---------- ACAAN explainer ----------
     function showExplainer(done: () => void) {
       clicks.clear();
+      ctx.setTimerPaused(false); // reading the explainer counts
       let ex = acaanQuestion(() => Math.random());
       while (ex.t !== 'acaan') ex = acaanQuestion(() => Math.random());
       let step = 0;
@@ -254,6 +275,7 @@ export const memdeck: ClientModule = {
     // ---------- question runner ----------
     function startRun(run: Run) {
       clicks.clear();
+      ctx.setTimerPaused(false);
       enter();
       if (run.flash) return startFlash(run);
       if (run.id === 'swap') return startSwap(run);
@@ -274,8 +296,9 @@ export const memdeck: ClientModule = {
       let digits = '';
       let quitting = false;
 
-      const onVis = () => document.visibilityState === 'hidden' && (hiddenDuring = true);
+      const onVis = () => (document.visibilityState === 'hidden' || document.body.classList.contains('held')) && (hiddenDuring = true);
       document.addEventListener('visibilitychange', onVis);
+      window.addEventListener('mono-hold', onVis);
       const clock = window.setInterval(() => {
         const c = el.querySelector('#md-clock');
         if (c) c.textContent = mmss((activeNow() - t0) / 1000);
@@ -283,6 +306,7 @@ export const memdeck: ClientModule = {
       teardown = () => {
         clearInterval(clock);
         document.removeEventListener('visibilitychange', onVis);
+        window.removeEventListener('mono-hold', onVis);
       };
 
       const cur = () => questions[i];
@@ -497,6 +521,9 @@ export const memdeck: ClientModule = {
             best = total;
             await ctx.storage.set(`best:${run.id}`, total);
           }
+          const hist = (await ctx.storage.get<RunRecord[]>('history')) ?? [];
+          hist.push({ ts: Date.now(), kind: run.id, ms: total, n: first.length, correct });
+          await ctx.storage.set('history', hist.slice(-500));
         }
         showSummary(run, results, total, newBest, best, partial);
       }
@@ -568,8 +595,9 @@ export const memdeck: ClientModule = {
       let hiddenDuring = false;
       let cards: number[] = [];
       let cardsFor = -1;
-      const onVis = () => (document.visibilityState === 'hidden' || !document.hasFocus()) && (hiddenDuring = true);
+      const onVis = () => (document.visibilityState === 'hidden' || !document.hasFocus() || document.body.classList.contains('held')) && (hiddenDuring = true);
       document.addEventListener('visibilitychange', onVis);
+      window.addEventListener('mono-hold', onVis);
       window.addEventListener('blur', onVis);
       const clock = window.setInterval(() => {
         const c = el.querySelector('#md-clock');
@@ -578,6 +606,7 @@ export const memdeck: ClientModule = {
       teardown = () => {
         clearInterval(clock);
         document.removeEventListener('visibilitychange', onVis);
+        window.removeEventListener('mono-hold', onVis);
         window.removeEventListener('blur', onVis);
       };
       activeRun = { hasResults: () => results.length > 0, quit: quitSwap };
@@ -645,6 +674,7 @@ export const memdeck: ClientModule = {
     function showSummary(run: Run, results: Result[], total: number, newBest: boolean, best: number | undefined, partial = false) {
       activeRun = null;
       clicks.clear();
+      ctx.setTimerPaused(true);
       const first = results.filter((r) => !r.retry);
       const bad = first.filter((r) => !r.ok);
       const retries = results.length - first.length;
@@ -666,6 +696,37 @@ export const memdeck: ClientModule = {
         <button class="ghost" ${reg('menu', toMenu)}>Back to menu</button>`);
     }
 
+    // ---------- progress graph ----------
+    async function showProgress() {
+      clicks.clear();
+      ctx.setTimerPaused(true);
+      const hist = (await ctx.storage.get<RunRecord[]>('history')) ?? [];
+      const kinds = LESSONS.filter((l) => l.best && hist.some((h) => h.kind === l.kind));
+      const chart = (l: (typeof LESSONS)[number]) => {
+        const rs = hist.filter((h) => h.kind === l.kind).slice(-40);
+        const W = 320, H = 130, L = 34, B = 18, T = 8, R = 8;
+        const max = Math.max(...rs.map((r) => r.ms)), min = Math.min(...rs.map((r) => r.ms));
+        const lo = Math.max(0, min * 0.9), hi = max * 1.05 || 1;
+        const x = (i: number) => (rs.length === 1 ? (L + W - R) / 2 : L + (i * (W - L - R)) / (rs.length - 1));
+        const y = (ms: number) => T + (1 - (ms - lo) / (hi - lo || 1)) * (H - T - B);
+        const line = rs.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(r.ms).toFixed(1)}`).join('');
+        const dots = rs.map((r, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(r.ms).toFixed(1)}" r="3.5" fill="${r.correct === r.n ? '#4caf7a' : '#e0645c'}"><title>${new Date(r.ts).toLocaleDateString()}: ${mmss(r.ms / 1000)}, ${r.correct}/${r.n}</title></circle>`).join('');
+        const d = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        const bestMs = Math.min(...rs.filter((r) => r.correct === r.n).map((r) => r.ms));
+        return `<div class="card"><b>${esc(l.label)}</b>
+          <div class="muted left">${rs.length} run${rs.length === 1 ? '' : 's'} · last ${mmss(rs[rs.length - 1].ms / 1000)} (${rs[rs.length - 1].correct}/${rs[rs.length - 1].n})${isFinite(bestMs) ? ` · best clean ${mmss(bestMs / 1000)}` : ''}</div>
+          <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Run time over time" style="color:var(--muted,#8a93a6)">
+            <g stroke="currentColor" stroke-opacity=".25"><path d="M${L} ${T}H${W - R}M${L} ${H - B}H${W - R}"/></g>
+            <g fill="currentColor" font-size="10"><text x="${L - 4}" y="${T + 4}" text-anchor="end">${mmss(hi / 1000)}</text><text x="${L - 4}" y="${H - B}" text-anchor="end">${mmss(lo / 1000)}</text>
+              <text x="${L}" y="${H - 4}">${d(rs[0].ts)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${d(rs[rs.length - 1].ts)}</text></g>
+            <path d="${line}" fill="none" stroke="#7aa2f7" stroke-width="2" stroke-linejoin="round"/>${dots}
+          </svg></div>`;
+      };
+      screen(`<h2>Progress</h2>
+        ${kinds.length ? `<p class="muted left">Time per full run. <span class="good">●</span> clean · <span style="color:#e0645c">●</span> with mistakes. Lower is better.</p>${kinds.map(chart).join('')}` : '<p class="muted">Finish a full run (all 52 or 104) and it will show up here.</p>'}
+        <button class="ghost" ${reg('menu', toMenu)}>Back to menu</button>`);
+    }
+
     // ---------- boot ----------
     void (async () => {
       prefs = { ...DEFAULT_PREFS, ...((await ctx.storage.get<Prefs>('prefs')) ?? {}) };
@@ -683,7 +744,7 @@ export const memdeck: ClientModule = {
       cleanup() {
         teardown?.();
         document.removeEventListener('keydown', onKeyDown);
-        for (const ev of ['blur', 'focus']) window.removeEventListener(ev, syncFocus);
+        for (const ev of ['blur', 'focus', 'mono-hold']) window.removeEventListener(ev, syncFocus);
         document.removeEventListener('visibilitychange', syncFocus);
       },
     };

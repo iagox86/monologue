@@ -5,7 +5,7 @@ export {};
 declare const __BUILD__: string;
 
 const CACHE = `monologue-${__BUILD__}`;
-const SHELL = ['/', '/index.html', '/app.js', '/style.css', '/manifest.webmanifest', '/icon.svg'];
+const SHELL = ['/', '/index.html', '/app.js', '/style.css', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png'];
 
 sw.addEventListener('install', (e: any) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => sw.skipWaiting()));
@@ -31,7 +31,7 @@ sw.addEventListener('fetch', (e: any) => {
 sw.addEventListener('push', (e: any) => {
   const d = e.data?.json() ?? { title: 'Monologue', body: '', tag: 'misc' };
   e.waitUntil(
-    sw.registration.showNotification(d.title, { body: d.body, tag: d.tag, icon: '/icon.svg', badge: '/icon.svg' }),
+    sw.registration.showNotification(d.title, { body: d.body, tag: d.tag, icon: '/icon-192.png', badge: '/badge-96.png' }),
   );
 });
 

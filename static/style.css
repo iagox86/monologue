@@ -141,3 +141,10 @@ form.row #fi-aside { padding: .6rem .8rem; }
 .brand img { border-radius: 8px; }
 .brand .who { margin-left: auto; font-size: .8rem; font-weight: 400; color: #9aa4b8; }
 #sess-timer.paused { opacity: .45; }
+
+/* Session hold (pause): grey out the lesson, show Resume. */
+button.timer { background: none; border: 0; color: inherit; padding: 0; cursor: pointer; font: inherit; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+#hold { position: fixed; inset: 0; z-index: 50; background: rgba(15, 18, 28, .82); backdrop-filter: grayscale(1) blur(2px); display: flex; align-items: center; justify-content: center; }
+#hold[hidden] { display: none; }
+#hold > div { text-align: center; }
+#hold p { font-size: 1.4rem; margin: 0 0 1rem; }

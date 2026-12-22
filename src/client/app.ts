@@ -18,6 +18,8 @@ interface Session {
   last: number;
   /** A module can pause the clock for screens that aren't practice (e.g. importing a book). */
   paused?: boolean;
+  /** The user (or switching apps) put the session on hold: the clock stops and the lesson is greyed out. */
+  held?: boolean;
   mounted?: MountResult;
 }
 let session: Session | null = null;
@@ -30,7 +32,7 @@ function tick() {
   if (!session) return;
   const now = Date.now();
   // Only count time while the tab is visible and focused.
-  if (!session.paused && document.visibilityState === 'visible' && document.hasFocus()) {
+  if (!session.paused && !session.held && document.visibilityState === 'visible' && document.hasFocus()) {
     const dt = Math.min(now - session.last, 5000);
     session.ms += dt;
     void addPractice(dt, session.module.id);
@@ -45,7 +47,7 @@ function tick() {
   const t = document.getElementById('sess-timer');
   if (t) {
     t.textContent = mmss(session.ms / 1000);
-    t.classList.toggle('paused', !!session.paused);
+    t.classList.toggle('paused', !!(session.paused || session.held));
   }
   const g = document.getElementById('sess-goal');
   if (g) g.textContent = `today ${mmss(info.todaySeconds)} / ${mmss(goal)}${info.goalMetToday ? ' ✓' : ''}`;
@@ -109,6 +111,7 @@ async function startSession(m: ClientModule) {
           if (session) {
             tick(); // settle time up to now under the old state
             session.paused = paused;
+            tick(); // refresh the clock's look right away
           }
         },
         onBack: (cb) => (backCb = cb),
@@ -135,6 +138,7 @@ async function stopSession(fromPop = false): Promise<boolean> {
   session.mounted?.cleanup?.();
   await emit('session.end', session.module.id, { seconds: Math.round(session.ms / 1000) });
   session = null;
+  document.body.classList.remove('held');
   state.feedback = true; // the opt-out applies to one lesson only
   view = 'home';
   render();
@@ -182,18 +186,33 @@ window.addEventListener('popstate', async (e) => {
   render();
 });
 
+// ---- hold (pause) ----
+function setHold(on: boolean) {
+  if (!session || !!session.held === on) return;
+  tick(); // settle time up to now under the old state
+  session.held = on;
+  document.body.classList.toggle('held', on);
+  document.getElementById('hold')?.toggleAttribute('hidden', !on);
+  window.dispatchEvent(new Event('mono-hold'));
+  tick();
+}
+// Switching apps or tabs holds the session; coming back shows Resume.
+document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && setHold(true));
+window.addEventListener('blur', () => setHold(true));
+
 // ---- rendering ----
 const feedbackLabel = () => (state.feedback ? '🧠 Learning from this lesson' : '🌙 Not learning from this lesson');
 
 function renderSession() {
   const m = session!.module;
   root.innerHTML = `
-    <div class="sesshead"><span class="timer" id="sess-timer">0:00</span><span class="muted" id="sess-goal"></span>
+    <div class="sesshead"><button class="timer" id="sess-timer" data-act="hold" title="Pause">0:00</button><span class="muted" id="sess-goal"></span>
       <button class="small" data-act="stop">Finish</button></div>
     <div class="bar"><div id="sess-bar"></div></div>
     ${m.learns ? `<button class="ghost small" data-act="feedback" id="fb-btn">${feedbackLabel()}</button>
       <p class="muted" id="fb-note">${state.feedback ? '' : "Lookups and mistakes from here on won't shape future lessons."}</p>` : ''}
-    <div id="module-root"></div>`;
+    <div id="module-root"></div>
+    <div id="hold" hidden><div><p>Paused</p><button data-act="resume">Resume</button></div></div>`;
   tick();
 }
 
@@ -300,6 +319,8 @@ root.addEventListener('click', async (e) => {
   const act = el?.getAttribute('data-act');
   if (!act) return;
   if (act === 'stop') await stopSession();
+  else if (act === 'hold') setHold(!session?.held);
+  else if (act === 'resume') setHold(false);
   else if (act === 'feedback') {
     // Checkbox on the home screen; button inside a lesson.
     state.feedback = el instanceof HTMLInputElement ? el.checked : !state.feedback;

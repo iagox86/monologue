@@ -8,7 +8,7 @@ export const DECK = [
 
 export const N = 52;
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
-export const SUITS = ['C', 'D', 'H', 'S'] as const;
+export const SUITS = ['S', 'D', 'H', 'C'] as const;
 export const SUIT_SYMBOL: Record<string, string> = { C: '♣', D: '♦', H: '♥', S: '♠' };
 export const RANK_NAME: Record<string, string> = {
   A: 'Aces', J: 'Jacks', Q: 'Queens', K: 'Kings', '10': 'Tens',
