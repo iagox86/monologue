@@ -229,7 +229,9 @@ function render() {
   }
 
   const freeze = info.freezeHeld ? '🧊 Freeze ready' : `Next freeze in ${info.daysToFreeze} day${info.daysToFreeze === 1 ? '' : 's'}`;
-  const sync_ = state.syncError
+  const sync_ = state.signedOut
+    ? '<a href="/api/login">Signed out — tap to sign in</a>'
+    : state.syncError
     ? `Sync error: ${esc(state.syncError)}`
     : state.lastSync
       ? `Synced ${new Date(state.lastSync).toLocaleTimeString()}`
@@ -333,8 +335,16 @@ onChange(() => {
 
 window.addEventListener('online', () => void sync().then(() => view === 'home' && render()));
 window.addEventListener('offline', () => view === 'home' && render());
+/** Expired proxy session: go through the login page, but only from the home screen (never mid-lesson) and not in a loop. */
+function maybeSignIn() {
+  if (!state.signedOut || view !== 'home') return;
+  const last = Number(sessionStorage.getItem('signInAt') ?? 0);
+  if (Date.now() - last < 120_000) return;
+  sessionStorage.setItem('signInAt', String(Date.now()));
+  location.href = '/api/login';
+}
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') void sync();
+  if (document.visibilityState === 'visible') void sync().then(maybeSignIn);
 });
 setInterval(() => void sync(), 60_000);
 
@@ -344,4 +354,4 @@ if ('serviceWorker' in navigator) {
 
 await init();
 render();
-void sync();
+void sync().then(maybeSignIn);

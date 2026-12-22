@@ -23,6 +23,8 @@ export const state = {
   planSource: 'settings' as 'file' | 'settings',
   planError: undefined as string | undefined,
   user: null as string | null,
+  /** The proxy wants a fresh login. */
+  signedOut: false,
   /** Practice ms per module today (decides which steps of the plan are done). */
   modToday: { day: '', ms: {} as Record<string, number> },
   /** "Learn from this lesson": stamped on every event emitted. Reset to true after each lesson. */
@@ -84,6 +86,17 @@ export async function emit(type: string, module: string | null, payload: unknown
   notify();
 }
 
+/**
+ * The reverse proxy answers a request without a valid session with a redirect to its login page, which a
+ * background fetch can't follow (CORS). With redirect:'manual' that shows up as an "opaqueredirect" response.
+ */
+class SignedOut extends Error {}
+async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const r = await fetch(url, { ...init, redirect: 'manual' });
+  if (r.type === 'opaqueredirect') throw new SignedOut('Signed out');
+  return r;
+}
+
 let syncing = false;
 export async function sync() {
   if (syncing || !navigator.onLine) return;
@@ -91,7 +104,7 @@ export async function sync() {
   try {
     const dirty = await kvGet<Partial<Settings>>('settingsDirty');
     if (dirty && Object.keys(dirty).length) {
-      const pr = await fetch('/api/settings', {
+      const pr = await apiFetch('/api/settings', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(dirty),
@@ -102,7 +115,7 @@ export async function sync() {
     const events = await outboxAll<SyncEvent>();
     const practice = Object.fromEntries(Object.entries(state.local).map(([d, ms]) => [d, Math.floor(ms / 1000)]));
     const body: SyncRequest = { deviceId: state.deviceId, events, practice };
-    const r = await fetch('/api/sync', {
+    const r = await apiFetch('/api/sync', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -116,8 +129,9 @@ export async function sync() {
     state.user = res.user;
     state.lastSync = Date.now();
     state.syncError = null;
+    state.signedOut = false;
     if (res.planVersion !== state.planVersion) {
-      const pr = await fetch('/api/plan');
+      const pr = await apiFetch('/api/plan');
       if (pr.ok) {
         const plan: PlanResponse = await pr.json();
         state.plan = plan.days;
@@ -129,6 +143,7 @@ export async function sync() {
     }
     await Promise.all([kvSet('settings', res.settings), kvSet('others', res.others), kvSet('lastSync', state.lastSync), kvSet('user', res.user)]);
   } catch (e) {
+    state.signedOut = e instanceof SignedOut;
     state.syncError = (e as Error).message;
   } finally {
     syncing = false;

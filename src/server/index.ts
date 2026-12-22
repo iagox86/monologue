@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import Fastify, { LogController } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import { config } from './config.ts';
@@ -7,6 +8,18 @@ import { registerSync } from './sync.ts';
 import { setupPush } from './push.ts';
 import { setupModules } from './modules/registry.ts';
 import { scheduleReplan, startPlanner } from './planner.ts';
+
+// Fail fast, with the usual fix, if the data directory isn't writable (typically a container volume's ownership).
+try {
+  fs.mkdirSync(config.dataDir, { recursive: true });
+  fs.accessSync(config.dataDir, fs.constants.W_OK);
+} catch (e) {
+  throw new Error(
+    `Data directory ${config.dataDir} is not writable by uid ${process.getuid?.()} (${(e as Error).message}). ` +
+      'In a container, mount a volume at /data that this user can write: with podman add :U to the volume ' +
+      '(or --userns=keep-id:uid=1000,gid=1000 for a bind mount); with docker chown the host folder to 1000:1000.',
+  );
+}
 
 const verbose = ['debug', 'trace'].includes(config.logLevel);
 const app = Fastify({
@@ -37,6 +50,9 @@ app.addHook('onRequest', (req, reply, done) => {
   }
   runAs(r.user, done);
 });
+
+// Navigating here makes the proxy ask for a login if the session expired, then lands back in the app.
+app.get('/api/login', async (_req, reply) => reply.redirect('/'));
 
 app.get('/api/health', async () => ({ ok: true, schemaVersion: SCHEMA_VERSION }));
 

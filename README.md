@@ -34,6 +34,9 @@ Free-form still work; the French and improv modules report that the model is una
 `plans.yaml`, imported books and the French dictionary cache. The paths are fixed inside the image;
 there is nothing to configure. The only required settings are the LLM variables (and `TZ`).
 
+The app runs as uid 1000, so `/data` must be writable by it, or the server refuses to start with a message saying so:
+a named volume is fine; for a bind mount use podman's `:U` volume option (or `--userns=keep-id:uid=1000,gid=1000`), or `chown 1000:1000` the host folder with docker.
+
 The app speaks plain HTTP and does no login of its own: put it behind a reverse proxy that authenticates people
 (and gives you HTTPS, which PWAs, service workers and push require). A GitHub Actions workflow
 (`.github/workflows/container.yml`) builds the image and pushes it to `ghcr.io/<owner>/<repo>` on every push to `main`.
