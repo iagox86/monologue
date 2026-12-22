@@ -17,6 +17,8 @@ export interface ModuleCtx {
   back(): void;
   /** Called with the screen depth you're returning to (0 = the module's first screen). */
   onBack(cb: (depth: number) => void): void;
+  /** Stop (true) or resume (false) the practice timer, for screens that aren't practice. Resets when the lesson ends. */
+  setTimerPaused(paused: boolean): void;
   /** Device-local storage for this module (preferences, personal bests). Not synced. */
   storage: { get<T>(key: string): Promise<T | undefined>; set(key: string, value: unknown): Promise<void> };
 }

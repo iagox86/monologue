@@ -16,6 +16,8 @@ interface Session {
   module: ClientModule;
   ms: number;
   last: number;
+  /** A module can pause the clock for screens that aren't practice (e.g. importing a book). */
+  paused?: boolean;
   mounted?: MountResult;
 }
 let session: Session | null = null;
@@ -28,7 +30,7 @@ function tick() {
   if (!session) return;
   const now = Date.now();
   // Only count time while the tab is visible and focused.
-  if (document.visibilityState === 'visible' && document.hasFocus()) {
+  if (!session.paused && document.visibilityState === 'visible' && document.hasFocus()) {
     const dt = Math.min(now - session.last, 5000);
     session.ms += dt;
     void addPractice(dt, session.module.id);
@@ -41,7 +43,10 @@ function tick() {
   // Update the clock in place so the module UI is never re-rendered.
   const goal = state.settings.goalMinutes * 60;
   const t = document.getElementById('sess-timer');
-  if (t) t.textContent = mmss(session.ms / 1000);
+  if (t) {
+    t.textContent = mmss(session.ms / 1000);
+    t.classList.toggle('paused', !!session.paused);
+  }
   const g = document.getElementById('sess-goal');
   if (g) g.textContent = `today ${mmss(info.todaySeconds)} / ${mmss(goal)}${info.goalMetToday ? ' ✓' : ''}`;
   const bar = document.getElementById('sess-bar');
@@ -100,6 +105,12 @@ async function startSession(m: ClientModule) {
         online: () => navigator.onLine,
         pushScreen: () => history.pushState({ v: 'session', d: ++modDepth }, ''),
         back: () => history.back(),
+        setTimerPaused: (paused) => {
+          if (session) {
+            tick(); // settle time up to now under the old state
+            session.paused = paused;
+          }
+        },
         onBack: (cb) => (backCb = cb),
         storage: {
           get: <T>(k: string) => kvGet<T>(`mod:${m.id}:${k}`),

@@ -92,6 +92,7 @@ export const french: ClientModule = {
     }
 
     function showReader() {
+      ctx.setTimerPaused(false);
       stopPoll();
       if (!data || data.empty) return void showLibrary();
       const done = shown >= data.paras.length;
@@ -374,6 +375,7 @@ export const french: ClientModule = {
     }
 
     async function showLibrary() {
+      ctx.setTimerPaused(true); // importing/managing books isn't reading practice
       sel = null;
       el.innerHTML = `
         <div class="fr-top"><h2>French library</h2>${data && !data.empty ? '<button class="small ghost" data-fr="reader">Back to reading</button>' : ''}</div>
