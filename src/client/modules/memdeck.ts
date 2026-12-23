@@ -383,10 +383,9 @@ export const memdeck: ClientModule = {
       }
       function pickDigit(d: string) {
         if (!digits && d === '0') return;
-        digits += d;
+        if (digits.length >= 2) return;
+        digits += d; // always confirmed with Enter / ✓, for one or two digits
         setEntry();
-        // A first digit of 6-9 can't start a two-digit position, so it's complete.
-        if (digits.length === 2 || Number(d) >= 6) commitDigits();
       }
       function commitDigits() {
         if (!digits) return;
