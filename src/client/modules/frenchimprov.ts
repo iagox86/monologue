@@ -25,14 +25,16 @@ export const frenchimprov: ClientModule = {
     let busy = false;
     let gen = 0;
     let corrections = 0;
+    let sceneFixes: { original: string; fixed: string; cats: string[] }[] = []; // this scene only
     let asideMode = false; // the next line is an out-of-scene question (typing (…) does the same)
 
     el.innerHTML = `
       <div class="row2"><label class="row">Level <select id="fi-level">${LEVELS.map((l) => `<option>${l}</option>`).join('')}</select></label>
-        <button class="ghost small" id="fi-new" type="button">New scene</button></div>
+        <span><button class="ghost small" id="fi-end" type="button">End scene</button> <button class="ghost small" id="fi-new" type="button">New scene</button></span></div>
       <div id="fi-sc" class="card"></div>
       <div id="fi-log" class="log"></div>
       <div id="fi-fix"></div>
+      <div id="fi-reflect"></div>
       <p id="fi-err" class="err"></p>
       <form id="fi-form" class="row"><button type="button" id="fi-aside" class="ghost small" title="Ask a question outside the scene (or type it in parentheses)">( )</button>
         <input id="fi-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ta réplique…" disabled><button id="fi-go" disabled>OK</button></form>`;
@@ -64,6 +66,7 @@ export const frenchimprov: ClientModule = {
       input.disabled = b || !scenario;
       $<HTMLButtonElement>('fi-go').disabled = b || !scenario;
       $<HTMLButtonElement>('fi-new').disabled = b;
+      $<HTMLButtonElement>('fi-end').disabled = b;
     };
 
     function log() {
@@ -127,6 +130,8 @@ export const frenchimprov: ClientModule = {
       history = [];
       pending = null;
       scenario = null;
+      sceneFixes = [];
+      $('fi-reflect').innerHTML = '';
       renderFix();
       log();
       $('fi-sc').textContent = 'Setting the scene…';
@@ -220,6 +225,7 @@ export const frenchimprov: ClientModule = {
           log();
         } else {
           corrections++;
+          sceneFixes.push({ original: text, fixed: t.fix.fixed, cats: t.fix.cats });
           void ctx.emit('correction', { original: text, fixed: t.fix.fixed, note: t.fix.note, cats: t.fix.cats });
           pending = { idx: history.length - 1, original: text, fix: t.fix, turn: t, tries: 0, last: '' };
           renderFix();
@@ -238,6 +244,34 @@ export const frenchimprov: ClientModule = {
       }
     });
     $('fi-new').addEventListener('click', () => void start());
+    $('fi-end').addEventListener('click', async () => {
+      if (!scenario || busy) return;
+      const lines = history.filter((m) => m.role === 'user' && !m.aside).length;
+      if (!lines) return err('Write a line or two first.');
+      err('');
+      pending = null;
+      renderFix();
+      const my = ++gen;
+      input.disabled = true;
+      $<HTMLButtonElement>('fi-go').disabled = true;
+      // What happened, straight from the scene.
+      const cats = new Map<string, number>();
+      for (const f of sceneFixes) for (const c of f.cats) cats.set(c, (cats.get(c) ?? 0) + 1);
+      const top = [...cats].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([c, n]) => `${esc(c)} ×${n}`).join(', ');
+      const box = $('fi-reflect');
+      const base = `<div class="card reflect"><p><b>${lines} line${lines === 1 ? '' : 's'}</b>, ${sceneFixes.length} needed a fix${top ? ` (${top})` : ''}.</p>
+        ${sceneFixes.map((f) => `<div class="mistakes"><div class="muted">${esc(f.original)}</div><div><b>${esc(f.fixed)}</b></div></div>`).join('')}`;
+      box.innerHTML = base + '<p class="muted" id="fi-tip">Thinking about the scene…</p></div>';
+      try {
+        if (!ctx.online()) throw new Error('offline');
+        const r = await ctx.api<{ good: string; focus: string; phrase: string }>('reflect', { history: history.filter((m) => !m.aside).map((m) => ({ role: m.role, content: m.content })), level, corrections: sceneFixes });
+        if (my !== gen) return;
+        box.innerHTML = base +
+          `${r.good ? `<p><b>Good.</b> ${esc(r.good)}</p>` : ''}${r.focus ? `<p><b>Work on.</b> ${esc(r.focus)}</p>` : ''}${r.phrase ? `<p><b>Keep.</b> ${esc(r.phrase)}</p>` : ''}</div>`;
+      } catch {
+        if (my === gen) box.innerHTML = base + '</div>';
+      }
+    });
 
     void start();
     return { cleanup: () => void gen++ };

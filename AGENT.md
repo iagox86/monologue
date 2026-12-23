@@ -17,10 +17,10 @@ reverse-proxy header (Authentik's `X-authentik-username`); users are created on 
   `schedule.ts`, `memdeck.ts`, `frtext.ts`, `types.ts` (Settings, Plan*, sync types).
 - `src/server/`: `index.ts` (wiring, per-request user hook), `users.ts` (header → user, per-user DB, AsyncLocalStorage),
   `db.ts` (core schema), `sync.ts` (events/practice/settings/streak routes), `planner.ts` + `plans.ts`
-  (plans.yaml → per-day lesson plans), `push.ts`, `llm.ts`, `config.ts`.
-- `src/server/modules/`: `registry.ts` plus one file per module (`freeform`, `improv`, `memdeck`, `frenchimprov`) and
+  (a user's own plan in `core_meta.plans_yaml`, else plans.yaml, else Settings → per-day lesson plans; edited via `/api/plans/edit`), `push.ts`, `llm.ts`, `config.ts`.
+- `src/server/modules/`: `registry.ts` plus one file per module (`freeform`, `improv`, `memdeck`, `frenchimprov`, `frenchquiz`) and
   `french/` (epub, mobi, text, dict, translate, index).
-- `src/client/`: `app.ts` (shell, timer, history/back, home/settings), `state.ts`, `idb.ts` (IndexedDB kv + outbox),
+- `src/client/`: `app.ts` (shell, timer, history/back, home/settings), `state.ts`, `planedit.ts` (plan editor screen), `idb.ts` (IndexedDB kv + outbox),
   `sw.ts` (service worker), `modules/*` (one per module + `registry.ts`).
 - `static/` copied into `dist/public`; `build.mjs` bundles server, client and SW.
 
@@ -35,6 +35,9 @@ reverse-proxy header (Authentik's `X-authentik-username`); users are created on 
 - **Plans.** `core_plan(day,pos,module,minutes,lesson)` holds ≤3 days ahead. Today's plan is stable unless its
   steps change or `rebuildModule` is set; future days are rebuilt when learning events arrive. `plans.yaml` is
   hot-reloaded; invalid → fall back to Settings schedule and surface the error.
+- **French review (`frenchquiz`).** Cards live in `mod_frenchquiz_cards` (id `kind:ref`, Leitner box, due). `syncCards` makes a card for every
+  source row (lookups, questions, corrections, asides from `core_events`); content is rebuilt from the source at plan time, so a
+  card whose English isn't cached yet is skipped. `answer` events `{id, ok}` move boxes; no LLM.
 - **Modules.** Server `ServerModule` (`modules/types.ts`): `id`, `offline`, `createSchema`/`migrate`/`schemaVersion`,
   `planLesson`, `ingestEvents`, `routes` (mounted at `/api/m/<id>/`). Client `ClientModule` (`client/modules/types.ts`):
   `mount(el, ctx)` → `{cleanup, onFinish}`. Module tables must be named `mod_<id>_*`.

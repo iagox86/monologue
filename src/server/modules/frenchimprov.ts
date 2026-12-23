@@ -3,6 +3,7 @@ import { chat, LlmUnavailable, type ChatMessage } from '../llm.ts';
 import { config } from '../config.ts';
 import { sameFrench } from '../../shared/frtext.ts';
 import { FLAVORS, pick } from './improv.ts';
+import { parseTagged, plain } from './tagged.ts';
 import type { ModuleCtx, ServerModule, StoredEvent } from './types.ts';
 
 // Live, online-only: improv in French. The partner speaks French; instead of judging the improv, every
@@ -11,15 +12,7 @@ import type { ModuleCtx, ServerModule, StoredEvent } from './types.ts';
 
 const LEVELS = ['A2', 'B1', 'B2'] as const;
 
-/** Tagged lines (`@tag text`) instead of JSON: quotes in dialogue break JSON. First occurrence of a tag wins. */
-export function parseTagged(text: string): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const line of text.split(/\r?\n/)) {
-    const m = line.match(/^[-*\s]*@(\w+)\s*(.*)$/);
-    if (m && !out.has(m[1].toLowerCase())) out.set(m[1].toLowerCase(), m[2].trim());
-  }
-  return out;
-}
+export { parseTagged };
 
 export interface Turn {
   reply: string;
@@ -174,6 +167,43 @@ function routes(app: FastifyInstance) {
         { temperature: 0.3, maxTokens: 400, model },
       );
       return { answer };
+    } catch (e) {
+      if (e instanceof LlmUnavailable) return reply.code(503).send({ error: e.message });
+      throw e;
+    }
+  });
+
+  /** End-of-scene feedback on the French (not on the improv): one thing done well, one pattern to work on, one phrase to keep. */
+  app.post('/reflect', async (req, reply) => {
+    const b = req.body as { history?: { role?: unknown; content?: unknown }[]; level?: unknown; corrections?: { original?: unknown; fixed?: unknown; cats?: unknown }[] } | undefined;
+    const lines = (Array.isArray(b?.history) ? b.history : []).slice(-40).flatMap((m) => {
+      const c = str(m?.content, 800);
+      return c && (m.role === 'user' || m.role === 'assistant') ? [`${m.role === 'user' ? 'Learner' : 'Partner'}: ${c}`] : [];
+    });
+    if (lines.filter((l) => l.startsWith('Learner')).length < 1) return reply.code(400).send({ error: 'nothing to review yet' });
+    const fixes = (Array.isArray(b?.corrections) ? b.corrections : []).slice(0, 12).flatMap((c) => {
+      const o = str(c?.original, 400), f = str(c?.fixed, 400);
+      return o && f ? [`"${o}" -> "${f}"`] : [];
+    });
+    const level = LEVELS.includes(b?.level as never) ? (b!.level as string) : 'B1';
+    try {
+      const text = await chat(
+        [
+          {
+            role: 'system',
+            content:
+              `You are a warm, concise French tutor reviewing a short improv scene a learner (CEFR ${level}) just played in French. Judge ONLY their French, never the improv. ` +
+              'Answer ONLY with these lines, in English except the French quoted: ' +
+              '@good <one specific thing they did well in French, 1 sentence> ' +
+              '@focus <the one pattern or mistake type most worth practising next, 1-2 sentences, with a tiny example> ' +
+              '@phrase <one useful French phrase or construction from this scene worth remembering, with its English meaning>. One tag per line.',
+          },
+          { role: 'user', content: `Scene:\n${lines.join('\n')}\n\nCorrections made during the scene:\n${fixes.length ? fixes.join('\n') : '(none)'}` },
+        ],
+        { temperature: 0.4, maxTokens: 500, model },
+      );
+      const t = parseTagged(text);
+      return { good: plain(t.get('good')), focus: plain(t.get('focus')), phrase: plain(t.get('phrase')) };
     } catch (e) {
       if (e instanceof LlmUnavailable) return reply.code(503).send({ error: e.message });
       throw e;

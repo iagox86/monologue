@@ -4,7 +4,8 @@
 #
 # A step is either a fixed module, or "pick" one from a list (single | random | rotate).
 # A pick never repeats a module already used earlier the same day. "minutes" is an optional target length.
-# Modules: french, frenchimprov, improv, memdeck, freeform
+# Modules: french, frenchquiz (review of your lookups and mistakes), frenchimprov, improv, memdeck, freeform
+# Users can also build their own plan in Settings → Edit lesson plan; that takes priority over this file.
 
 default:
   - module: french

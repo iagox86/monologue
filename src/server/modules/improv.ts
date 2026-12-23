@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { chat, LlmUnavailable, type ChatMessage } from '../llm.ts';
+import { parseTagged, plain } from './tagged.ts';
 import type { ServerModule } from './types.ts';
 
 // Live, online-only module: no pre-generated lessons, no scoring, no feedback loop.
@@ -84,6 +85,39 @@ export function registerImprovRoutes(app: FastifyInstance) {
       const scenario = parseScenario(text, focus);
       if (!scenario) return reply.code(502).send({ error: 'Could not parse a scenario from the model; try again.' });
       return scenario;
+    } catch (e) {
+      if (e instanceof LlmUnavailable) return reply.code(503).send({ error: e.message });
+      throw e;
+    }
+  });
+
+  /** End-of-scene reflection: what worked, one thing to try, one question to think about. Purely optional. */
+  app.post('/reflect', async (req, reply) => {
+    const b = req.body as { scenario?: Record<string, unknown>; history?: { role?: unknown; content?: unknown }[] } | undefined;
+    const lines = (Array.isArray(b?.history) ? b.history : []).slice(-40).flatMap((m) => {
+      const c = str(m?.content, 1000);
+      return c && (m.role === 'user' || m.role === 'assistant') ? [`${m.role === 'user' ? 'Player' : 'Partner'}: ${c}`] : [];
+    });
+    if (!lines.some((l) => l.startsWith('Player'))) return reply.code(400).send({ error: 'nothing to review yet' });
+    const focus = str(b?.scenario?.focus, 300) ?? 'general improv skills';
+    try {
+      const text = await chat(
+        [
+          {
+            role: 'system',
+            content:
+              'You are a warm, concise improv coach giving brief feedback on a short scene the Player just did with a scene partner. ' +
+              `Their practice focus was: ${focus}. Quote their words when useful. Answer ONLY with these lines, one tag per line: ` +
+              '@worked <one specific thing the Player did well, 1-2 sentences> ' +
+              '@try <one concrete thing to try in the next scene, 1-2 sentences> ' +
+              '@ask <one reflective question for the Player to think about>.',
+          },
+          { role: 'user', content: `Scene:\n${lines.join('\n')}` },
+        ],
+        { temperature: 0.6, maxTokens: 500 },
+      );
+      const t = parseTagged(text);
+      return { worked: plain(t.get('worked')), try: plain(t.get('try')), ask: plain(t.get('ask')) };
     } catch (e) {
       if (e instanceof LlmUnavailable) return reply.code(503).send({ error: e.message });
       throw e;

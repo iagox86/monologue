@@ -148,3 +148,31 @@ button.timer { background: none; border: 0; color: inherit; padding: 0; cursor: 
 #hold[hidden] { display: none; }
 #hold > div { text-align: center; }
 #hold p { font-size: 1.4rem; margin: 0 0 1rem; }
+
+/* Memdeck card stats */
+.seg { display: flex; gap: .3rem; flex-wrap: wrap; margin: .4rem 0; }
+.statgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 4px; margin: .5rem 0; }
+.statcell { display: flex; flex-direction: column; align-items: center; padding: .25rem 0; border-radius: 8px; border: 1px solid #2c3550; background: #1d2433; color: inherit; font-size: .8rem; line-height: 1.2; }
+.statcell i { font-style: normal; font-weight: 600; }
+.statcell small { opacity: .75; }
+.statcell.good { background: #1f3d2f; border-color: #2f6b4b; }
+.statcell.slow { background: #473b1c; border-color: #7a6528; }
+.statcell.bad { background: #4a2328; border-color: #8a3a42; }
+.statcell.unseen { opacity: .55; }
+.slowc { color: #c9a640; } .badc { color: #e0645c; }
+.ranktable { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.ranktable th, .ranktable td { padding: .2rem .4rem; text-align: left; border-bottom: 1px solid #2c3550; }
+
+/* Plan editor */
+.pstep .prow { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin: .25rem 0; }
+.pstep input[type=number] { width: 4.5rem; }
+.pchecks { display: grid; gap: .1rem; margin: .3rem 0; }
+
+/* French review cards */
+.quizcard { text-align: left; }
+.quizfront { font-size: 1.25rem; line-height: 1.5; margin: .5rem 0; }
+.quizfront .gap { display: inline-block; min-width: 3.5rem; border-bottom: 2px solid currentColor; }
+.quizanswer { font-size: 1.1rem; line-height: 1.5; }
+.quizcard.good { border-color: #2f6b4b; }
+.quizcard.bad { border-color: #8a3a42; }
+.reflect p { text-align: left; margin: .4rem 0; }

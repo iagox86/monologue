@@ -19,7 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   reminderHour: 22,
   scheduleMode: 'rotate',
   singleModule: 'freeform',
-  enabledModules: ['freeform', 'improv', 'memdeck', 'french', 'frenchimprov'],
+  enabledModules: ['freeform', 'improv', 'memdeck', 'french', 'frenchimprov', 'frenchquiz'],
 };
 
 export interface SyncEvent {
@@ -79,7 +79,7 @@ export interface PlanResponse {
   version: string;
   days: PlanDay[];
   /** Where the schedule comes from: a plans file, or the simple mode/modules settings. */
-  source: 'file' | 'settings';
+  source: 'user' | 'file' | 'settings';
   /** The plans file was present but invalid (the settings schedule is used meanwhile). */
   error?: string;
 }

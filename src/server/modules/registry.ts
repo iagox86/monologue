@@ -5,12 +5,13 @@ import { config } from '../config.ts';
 import { freeform } from './freeform.ts';
 import { french } from './french/index.ts';
 import { frenchimprov } from './frenchimprov.ts';
+import { frenchquiz } from './frenchquiz.ts';
 import { improv } from './improv.ts';
 import { memdeck } from './memdeck.ts';
 import type { ServerModule } from './types.ts';
 
 // Adding a module = write it, then list it here.
-export const modules: ServerModule[] = [freeform, improv, memdeck, french, frenchimprov];
+export const modules: ServerModule[] = [freeform, improv, memdeck, french, frenchimprov, frenchquiz];
 export const moduleIds = modules.map((m) => m.id);
 export const getModule = (id: string) => modules.find((m) => m.id === id);
 

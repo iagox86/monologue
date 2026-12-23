@@ -48,6 +48,8 @@ function promptText(q: Question): string {
   switch (q.t) {
     case 'p2c': return `Position ${q.pos}`;
     case 'c2p': return fmtCard(cardAt(q.pos));
+    case 'next': return `After ${fmtCard(cardAt(q.pos))}`;
+    case 'prev': return `Before ${fmtCard(cardAt(q.pos))}`;
     case 'quad': return `Four ${RANK_NAME[q.rank]}`;
     case 'acaan': return `${fmtCard(cardAt(q.pos))} at ${q.n} → bottom card`;
     case 'acaann': return `${fmtCard(cardAt(q.pos))}, bottom ${fmtCard(cardAt(q.bottom))} → number`;
@@ -55,9 +57,12 @@ function promptText(q: Question): string {
   }
 }
 
+/** Questions answered with a card (the card pad) rather than a number. */
+const isCardAnswer = (q: Question) => q.t === 'p2c' || q.t === 'acaan' || q.t === 'half' || q.t === 'next' || q.t === 'prev';
+
 function answerText(q: Question): string {
   const e = expected(q);
-  if (q.t === 'p2c' || q.t === 'acaan' || q.t === 'half') return fmtCard(e as string);
+  if (isCardAnswer(q)) return fmtCard(e as string);
   if (q.t === 'quad') return (e as number[]).join(', ');
   return String(e);
 }
@@ -68,6 +73,8 @@ function promptHtml(q: Question): string {
   switch (q.t) {
     case 'p2c': return small('Position') + big(String(q.pos));
     case 'c2p': return small('Where is') + big(cardHtml(cardAt(q.pos)));
+    case 'next': return small('Which card comes right <b>after</b>') + big(cardHtml(cardAt(q.pos)) + '?');
+    case 'prev': return small('Which card comes right <b>before</b>') + big(cardHtml(cardAt(q.pos)) + '?');
     case 'quad': return small('Where are the four') + big(esc(RANK_NAME[q.rank]) + '?');
     case 'acaan':
       return small('Spectator names') + big(cardHtml(cardAt(q.pos))) + small('at number') + big(String(q.n)) +
@@ -106,6 +113,7 @@ const LESSONS: { kind: LessonKind; label: string; sub: string; best?: boolean }[
   { kind: 'p2c', label: 'Position → card (all 52)', sub: 'Shuffled', best: true },
   { kind: 'c2p', label: 'Card → position (all 52)', sub: 'Shuffled', best: true },
   { kind: 'mixed', label: 'Mixed (104 questions)', sub: 'Both directions, shuffled', best: true },
+  { kind: 'neighbours', label: 'Neighbours', sub: 'The card just before or after a given card' },
   { kind: 'quads', label: 'Four of a kind', sub: 'Find all four of 5 ranks' },
   { kind: 'swap', label: 'Odd card out', sub: 'A half of the stack, shuffled, with one intruder' },
   { kind: 'acaan', label: 'ACAAN trainer', sub: 'Which card goes on the bottom?' },
@@ -207,6 +215,7 @@ export const memdeck: ClientModule = {
           : ''}
         <label class="row"><input type="checkbox" id="md-quick" ${prefs.quick ? 'checked' : ''}> Short runs: ${QUICK_N} random questions instead of the full deck</label>
         ${LESSONS.map(lessonBtn).join('')}
+        <button class="ghost left lesson" ${reg('cards', () => (enter(), void showCardStats()))}><b>Card stats</b><span class="muted left">Which cards and ranks are solid, slow or shaky</span></button>
         <button class="ghost left lesson" ${reg('progress', () => (enter(), void showProgress()))}><b>Progress</b><span class="muted left">Full-run times over time</span></button>
         <button class="ghost left lesson" ${reg('explain', () => (enter(), showExplainer(toMenu)))}><b>How ACAAN works</b><span class="muted left">Explainer with a worked example</span></button>
         <h2>Settings</h2>
@@ -318,7 +327,7 @@ export const memdeck: ClientModule = {
         questions.splice(Math.min(questions.length, i + 4 + Math.floor(Math.random() * 4)), 0, q);
         return true;
       };
-      const padKind = (q: Question) => (q.t === 'p2c' || q.t === 'acaan' ? 'card' : 'num');
+      const padKind = (q: Question) => (q.t === 'p2c' || q.t === 'acaan' || q.t === 'next' || q.t === 'prev' ? 'card' : 'num');
 
       function draw(feedback = '', cls = '') {
         const q = cur();
@@ -423,6 +432,7 @@ export const memdeck: ClientModule = {
         switch (q.t) {
           case 'p2c': payload = { q: 'p2c', pos: q.pos, ...base, given: posOf(given) || null }; break;
           case 'c2p': payload = { q: 'c2p', pos: q.pos, ...base, given: Number(given) || null }; break;
+          case 'next': case 'prev': payload = { q: q.t, pos: q.pos, ...base }; break;
           case 'quad': payload = { q: 'quad', rank: q.rank, ...base, wrong }; break;
           case 'acaan': payload = { q: 'acaan', pos: q.pos, n: q.n, ...base }; break;
           case 'acaann': payload = { q: 'acaann', pos: q.pos, bottom: q.bottom, ...base }; break;
@@ -688,7 +698,7 @@ export const memdeck: ClientModule = {
         ${slow.length && !run.flash ? `<p class="muted left">Slowest: ${slow.map((r) => `${esc(promptText(r.q))} (${(r.ms! / 1000).toFixed(1)}s)`).join(' · ')}</p>` : ''}
         ${bad.length
           ? `<h2>Mistakes (${bad.length})</h2><div class="mistakes">${bad
-              .map((r) => `<div>${esc(promptText(r.q))} → <b>${esc(answerText(r.q))}</b>${r.given && !run.flash ? ` <span class="muted">(you: ${esc(r.q.t === 'p2c' || r.q.t === 'acaan' ? fmtCard(r.given) : r.given)})</span>` : ''}</div>`)
+              .map((r) => `<div>${esc(promptText(r.q))} → <b>${esc(answerText(r.q))}</b>${r.given && !run.flash ? ` <span class="muted">(you: ${esc(isCardAnswer(r.q) ? fmtCard(r.given) : r.given)})</span>` : ''}</div>`)
               .join('')}</div>
              <button ${reg('redo', () => startRun({ id: 'redo', title: 'Redo mistakes', questions: bad.map((r) => r.q) }))}>Redo mistakes</button>`
           : '<p class="good center">No mistakes 🎉</p>'}
@@ -724,6 +734,55 @@ export const memdeck: ClientModule = {
       screen(`<h2>Progress</h2>
         ${kinds.length ? `<p class="muted left">Time per full run. <span class="good">●</span> clean · <span style="color:#e0645c">●</span> with mistakes. Lower is better.</p>${kinds.map(chart).join('')}` : '<p class="muted">Finish a full run (all 52 or 104) and it will show up here.</p>'}
         <button class="ghost" ${reg('menu', toMenu)}>Back to menu</button>`);
+    }
+
+    // ---------- per-card stats ----------
+    interface CardStat { kind: string; key: number; box: number; attempts: number; errors: number; totalMs: number; timed: number }
+    async function showCardStats(kind: 'p2c' | 'c2p' | 'next' | 'prev' = 'p2c') {
+      clicks.clear();
+      ctx.setTimerPaused(true);
+      let rows: CardStat[] = [];
+      try {
+        rows = (await ctx.api<{ stats: CardStat[] }>('stats')).stats;
+      } catch {
+        return screen(`<h2>Card stats</h2><p class="muted">Needs a connection to the server.</p><button class="ghost" ${reg('menu', toMenu)}>Back to menu</button>`);
+      }
+      const by = new Map(rows.map((r) => [`${r.kind}:${r.key}`, r]));
+      const avg = (r?: CardStat) => (r && r.timed ? r.totalMs / r.timed / 1000 : null);
+      // Colour: grey unseen, red shaky (misses), amber slow, green solid.
+      const tone = (r?: CardStat) => {
+        if (!r || !r.attempts) return 'unseen';
+        const a = avg(r);
+        if (r.errors / r.attempts >= 0.25 || r.box === 0) return 'bad';
+        if ((a ?? 0) > 8 || r.box < 3) return 'slow';
+        return 'good';
+      };
+      const names: Record<string, string> = { p2c: 'Position → card', c2p: 'Card → position', next: 'After', prev: 'Before' };
+      const cell = (pos: number) => {
+        const r = by.get(`${kind}:${pos}`);
+        const a = avg(r);
+        return `<button class="statcell ${tone(r)}" type="button" ${reg('c:' + pos, () => showDetail(pos))}><span>${pos}</span><i class="${isRed(cardAt(pos)) ? 'red' : ''}">${esc(fmtCard(cardAt(pos)))}</i><small>${a ? a.toFixed(1) + 's' : '·'}</small></button>`;
+      };
+      const ranks = RANKS.map((rk) => {
+        const rs = positionsOfRank(rk).flatMap((p) => ['p2c', 'c2p'].map((k) => by.get(`${k}:${p}`))).filter((r): r is CardStat => !!r);
+        const att = rs.reduce((n, r) => n + r.attempts, 0), err = rs.reduce((n, r) => n + r.errors, 0);
+        const tm = rs.reduce((n, r) => n + r.totalMs, 0), td = rs.reduce((n, r) => n + r.timed, 0);
+        return `<tr><td>${rk}</td><td>${att ? `${Math.round((100 * (att - err)) / att)}%` : '·'}</td><td>${td ? (tm / td / 1000).toFixed(1) + 's' : '·'}</td><td class="muted">${att}</td></tr>`;
+      }).join('');
+      const draw = () => screen(`<h2>Card stats</h2>
+        <div class="seg">${(['p2c', 'c2p', 'next', 'prev'] as const).map((k) => `<button class="small ${k === kind ? '' : 'ghost'}" type="button" ${reg('k:' + k, () => void showCardStats(k))}>${names[k]}</button>`).join('')}</div>
+        <p class="muted left">Number = stack position, then the card, then average answer time. <span class="good">■</span> solid · <span class="slowc">■</span> slow or learning · <span class="badc">■</span> shaky · grey unseen.</p>
+        <div class="statgrid">${Array.from({ length: N }, (_, i) => cell(i + 1)).join('')}</div>
+        <div id="md-detail" class="muted left"></div>
+        <h2>By rank</h2>
+        <table class="ranktable"><tr><th>Rank</th><th>Correct</th><th>Avg time</th><th>Tries</th></tr>${ranks}</table>
+        <button class="ghost" ${reg('menu', toMenu)}>Back to menu</button>`);
+      const showDetail = (pos: number) => {
+        const r = by.get(`${kind}:${pos}`);
+        const d = el.querySelector('#md-detail');
+        if (d) d.textContent = `${pos} = ${fmtCard(cardAt(pos))}: ${r ? `${r.attempts} tries, ${r.errors} missed, ${avg(r) ? avg(r)!.toFixed(1) + 's average' : 'no timing yet'}, box ${r.box}/6` : 'not practised yet'}`;
+      };
+      draw();
     }
 
     // ---------- boot ----------

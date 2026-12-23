@@ -38,6 +38,8 @@ export const acaanNumber = (p: number, b: number): number => wrap(p - b);
 export type Question =
   | { t: 'p2c'; pos: number } // position -> card
   | { t: 'c2p'; pos: number } // card (at pos) -> position
+  | { t: 'next'; pos: number } // the card just after X (at pos), wrapping 52 -> 1
+  | { t: 'prev'; pos: number } // the card just before X (at pos), wrapping 1 -> 52
   | { t: 'quad'; rank: string } // positions of all four cards of a rank
   | { t: 'acaan'; pos: number; n: number } // X (at pos) wanted at n -> bottom card
   | { t: 'acaann'; pos: number; bottom: number } // X (at pos), bottom card at `bottom` -> n
@@ -64,7 +66,7 @@ export function acaanQuestion(rng: Rng = Math.random): Question {
   return rng() < 0.7 ? { t: 'acaan', pos, n } : { t: 'acaann', pos, bottom: 1 + Math.floor(rng() * N) };
 }
 
-export type LessonKind = 'inorder' | 'p2c' | 'c2p' | 'mixed' | 'quads' | 'acaan' | 'swap';
+export type LessonKind = 'inorder' | 'p2c' | 'c2p' | 'mixed' | 'quads' | 'acaan' | 'swap' | 'neighbours';
 
 export function buildQuestions(kind: LessonKind, rng: Rng = Math.random): Question[] {
   switch (kind) {
@@ -73,6 +75,8 @@ export function buildQuestions(kind: LessonKind, rng: Rng = Math.random): Questi
     case 'c2p': return shuffle(range(N), rng).map((pos) => ({ t: 'c2p', pos }));
     case 'mixed':
       return shuffle([...range(N).map((pos): Question => ({ t: 'p2c', pos })), ...range(N).map((pos): Question => ({ t: 'c2p', pos }))], rng);
+    case 'neighbours':
+      return shuffle(range(N), rng).slice(0, 12).map((pos): Question => ({ t: rng() < 0.5 ? 'next' : 'prev', pos }));
     case 'quads': return shuffle(RANKS, rng).slice(0, 5).map((rank) => ({ t: 'quad', rank }));
     case 'acaan': return Array.from({ length: 10 }, () => acaanQuestion(rng));
     case 'swap': {
@@ -93,6 +97,8 @@ export function expected(q: Question): string | number | number[] {
   switch (q.t) {
     case 'p2c': return cardAt(q.pos);
     case 'c2p': return q.pos;
+    case 'next': return cardAt(wrap(q.pos + 1));
+    case 'prev': return cardAt(wrap(q.pos - 1));
     case 'quad': return positionsOfRank(q.rank);
     case 'acaan': return cardAt(acaanBottom(q.pos, q.n));
     case 'acaann': return acaanNumber(q.pos, q.bottom);

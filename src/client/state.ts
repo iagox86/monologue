@@ -20,7 +20,7 @@ export const state = {
   others: {} as Record<string, number>,
   plan: [] as PlanDay[],
   planVersion: '',
-  planSource: 'settings' as 'file' | 'settings',
+  planSource: 'settings' as 'user' | 'file' | 'settings',
   planError: undefined as string | undefined,
   user: null as string | null,
   /** The proxy wants a fresh login. */
@@ -50,7 +50,7 @@ export async function init() {
   const usable = cachedPlan.every((d) => Array.isArray((d as { items?: unknown }).items));
   state.plan = usable ? cachedPlan : [];
   state.planVersion = usable ? ((await kvGet<string>('planVersion')) ?? '') : '';
-  state.planSource = (await kvGet<'file' | 'settings'>('planSource')) ?? 'settings';
+  state.planSource = (await kvGet<'user' | 'file' | 'settings'>('planSource')) ?? 'settings';
   state.planError = await kvGet<string>('planError');
   state.user = (await kvGet<string>('user')) ?? null;
   const mt = await kvGet<typeof state.modToday>('modToday');
@@ -90,8 +90,8 @@ export async function emit(type: string, module: string | null, payload: unknown
  * The reverse proxy answers a request without a valid session with a redirect to its login page, which a
  * background fetch can't follow (CORS). With redirect:'manual' that shows up as an "opaqueredirect" response.
  */
-class SignedOut extends Error {}
-async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
+export class SignedOut extends Error {}
+export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const r = await fetch(url, { ...init, redirect: 'manual' });
   if (r.type === 'opaqueredirect') throw new SignedOut('Signed out');
   return r;

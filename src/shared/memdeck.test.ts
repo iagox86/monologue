@@ -62,3 +62,13 @@ test('odd-card-out: each half shows 26 cards with exactly one intruder', () => {
   assert.equal((qs[0] as { pos: number }).pos, (qs[1] as { gone: number }).gone);
   assert.equal((qs[1] as { pos: number }).pos, (qs[0] as { gone: number }).gone);
 });
+
+test('neighbour questions: the card after / before, wrapping around the deck', () => {
+  assert.equal(expected({ t: 'next', pos: 1 }), cardAt(2));
+  assert.equal(expected({ t: 'prev', pos: 2 }), cardAt(1));
+  assert.equal(expected({ t: 'next', pos: 52 }), cardAt(1));
+  assert.equal(expected({ t: 'prev', pos: 1 }), cardAt(52));
+  const qs = buildQuestions('neighbours');
+  assert.equal(qs.length, 12);
+  assert.equal(new Set(qs.map((q) => (q as { pos: number }).pos)).size, 12);
+});

@@ -3,8 +3,9 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { config } from './config.ts';
 import { getSettings } from './settings.ts';
-import { getModule, moduleIds } from './modules/registry.ts';
-import { loadPlansFile, resolveSteps, type Step } from './plans.ts';
+import { getModule, moduleIds, modules } from './modules/registry.ts';
+import YAML from 'yaml';
+import { loadPlansFile, parsePlans, resolveSteps, type PlansFile, type Step } from './plans.ts';
 import { addDays, logicalDay } from '../shared/day.ts';
 import { currentUser, forEachUser, runAs } from './users.ts';
 import { pickModule } from '../shared/schedule.ts';
@@ -20,8 +21,16 @@ export const plansPath = () => config.plansFile ?? path.join(config.dataDir, 'pl
 export const serverToday = (db: DatabaseSync, now = Date.now()) =>
   logicalDay(now, getSettings(db).dayStartHour, config.tz);
 
-/** The plans file (if present and valid) decides the day's lessons; otherwise the simple settings do. */
-function stepsFor(db: DatabaseSync, day: string): { steps: Step[]; source: 'file' | 'settings'; error?: string } {
+/** A plan this user built in the app (stored as YAML in their own database). */
+function userPlans(db: DatabaseSync): { plans?: PlansFile; error?: string } | undefined {
+  const row = db.prepare("SELECT value FROM core_meta WHERE key = 'plans_yaml'").get() as { value: string } | undefined;
+  return row ? parsePlans(row.value, moduleIds) : undefined;
+}
+
+/** The user's own plan, else the plans file (if present and valid), else the simple settings, decide the day's lessons. */
+function stepsFor(db: DatabaseSync, day: string): { steps: Step[]; source: 'user' | 'file' | 'settings'; error?: string } {
+  const mine = userPlans(db);
+  if (mine?.plans) return { steps: resolveSteps(mine.plans, day), source: 'user' };
   const file = loadPlansFile(plansPath(), moduleIds);
   if (file?.plans) return { steps: resolveSteps(file.plans, day), source: 'file' };
   const s = getSettings(db);
@@ -103,7 +112,7 @@ export function getPlan(db: DatabaseSync): PlanResponse {
   const days: PlanDay[] = [...byDay].map(([day, items]) => ({ day, items }));
   const { source, error } = stepsFor(db, today);
   const version = rows.length ? `${rows.length}.${Math.max(...rows.map((r) => r.generated_at))}` : '0';
-  return { version, days, source, error };
+  return { version: `${source}.${version}`, days, source, error };
 }
 
 interface Pending { timer?: NodeJS.Timeout; regen: boolean; rebuild: Set<string> }
@@ -140,6 +149,35 @@ export function startPlanner(db: DatabaseSync, app: FastifyInstance) {
     // A user seen for the first time has no plan yet; build it now rather than at the next minute tick.
     if (!db.prepare('SELECT 1 FROM core_plan WHERE day = ?').get(serverToday(db))) await ensurePlans(db);
     return getPlan(db);
+  });
+  // The plan editor in Settings: read the effective plan, save a personal one, or go back to the file/settings.
+  app.get('/api/plans/edit', async () => {
+    const mine = userPlans(db);
+    const file = loadPlansFile(plansPath(), moduleIds);
+    const { source, error } = stepsFor(db, serverToday(db));
+    return {
+      source, error: mine?.error ?? error,
+      // Starting point when there's no plan yet: what the simple Settings schedule does now.
+      plans: (mine?.plans ?? file?.plans ?? (() => {
+        const st = getSettings(db);
+        return { default: [st.scheduleMode === 'single' ? { module: st.singleModule } : { pick: st.scheduleMode, from: st.enabledModules }], weekdays: {} };
+      })()) as PlansFile,
+      modules: modules.map((m) => ({ id: m.id, name: m.name })),
+    };
+  });
+  app.put('/api/plans/edit', async (req, reply) => {
+    const body = (req.body as { plans?: unknown } | undefined)?.plans;
+    const text = YAML.stringify(body);
+    const r = parsePlans(text, moduleIds);
+    if (!r.plans) return reply.code(400).send({ error: r.error ?? 'invalid plan' });
+    db.prepare("INSERT INTO core_meta (key, value) VALUES ('plans_yaml', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").run(text);
+    await ensurePlans(db);
+    return { ok: true };
+  });
+  app.delete('/api/plans/edit', async () => {
+    db.prepare("DELETE FROM core_meta WHERE key = 'plans_yaml'").run();
+    await ensurePlans(db);
+    return { ok: true };
   });
   // An extra, on-demand lesson for any offline module (e.g. the user picks one by hand).
   app.get('/api/lessons/:module', async (req, reply) => {

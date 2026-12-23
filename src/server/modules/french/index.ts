@@ -166,7 +166,7 @@ function activeBook(db: DatabaseSync): (BookRow & { furthest: number }) | undefi
   return rows.find((b) => b.furthest < b.end_idx - 1) ?? rows[0];
 }
 
-const paraText = (db: DatabaseSync, bookId: number, idx: number) =>
+export const paraText = (db: DatabaseSync, bookId: number, idx: number) =>
   db.prepare('SELECT text, heading FROM mod_french_paras WHERE book_id = ? AND idx = ?').get(bookId, idx) as
     | { text: string; heading: number }
     | undefined;
@@ -254,7 +254,7 @@ export function prepare(db: DatabaseSync, ctx: { replan(): void }): Promise<void
 const BATCH_WORDS = 350;
 const MAX_BATCH_PARAS = 4;
 
-function cachedTrans(db: DatabaseSync, bookId: number, idx: number, sentences: Sentence[]): SentTrans[] | null {
+export function cachedTrans(db: DatabaseSync, bookId: number, idx: number, sentences: Sentence[]): SentTrans[] | null {
   const r = db.prepare('SELECT n, data FROM mod_french_trans WHERE book_id = ? AND idx = ?').get(bookId, idx) as
     | { n: number; data: string }
     | undefined;

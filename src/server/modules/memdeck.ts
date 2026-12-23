@@ -23,7 +23,7 @@ const isPos = (n: unknown): n is number => Number.isInteger(n) && (n as number) 
 
 function createSchema(db: DatabaseSync) {
   db.exec(`
-    -- One row per (kind, key). kind: p2c | c2p (key = stack position), quad (key = rank index), acaan (key = 0).
+    -- One row per (kind, key). kind: p2c | c2p | next | prev (key = stack position), quad (key = rank index), acaan (key = 0).
     CREATE TABLE mod_memdeck_stats (
       kind TEXT NOT NULL,
       key INTEGER NOT NULL,
@@ -86,6 +86,8 @@ function ingestEvents({ db }: ModuleCtx, events: StoredEvent[]) {
            ON CONFLICT (kind, key, given) DO UPDATE SET n = n + 1, last_ts = MAX(last_ts, excluded.last_ts)`,
         ).run(a.q, a.pos, a.given, e.ts);
       }
+    } else if ((a.q === 'next' || a.q === 'prev') && isPos(a.pos)) {
+      bump(db, a.q, a.pos, e.ts, clean, ms, clean && (ms === null || ms <= SLOW_MS));
     } else if (a.q === 'quad' && typeof a.rank === 'string' && RANKS.includes(a.rank as never)) {
       bump(db, 'quad', RANKS.indexOf(a.rank as never), e.ts, clean, ms, clean);
     } else if (a.q === 'half') {
@@ -155,6 +157,12 @@ export function planMix(db: DatabaseSync, now: number, rng: () => number = Math.
 }
 
 export const memdeck: ServerModule = {
+  routes(app, { db }) {
+    /** Per-card stats for the stats screen. */
+    app.post('/stats', async () => ({
+      stats: db.prepare("SELECT kind, key, box, attempts, errors, total_ms AS totalMs, timed FROM mod_memdeck_stats WHERE kind IN ('p2c','c2p','next','prev')").all(),
+    }));
+  },
   id: 'memdeck',
   name: 'Memdeck (Mnemonica)',
   offline: true,

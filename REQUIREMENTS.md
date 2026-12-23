@@ -144,7 +144,7 @@ A module is a self-contained package (e.g. `modules/french`, `modules/memdeck`) 
   except for the online-only French Q&A.
 - Keep prompts/responses logged (configurable) to compare models.
 
-## 8. Module: French reading (built: import, reader, lookups; quizzes and Q&A still to do)
+## 8. Module: French reading (built: import, reader, lookups, Q&A, review quizzes)
 
 Goal: read a French novel. Starting book: Balzac, *Le curé de Tours* (Bibebook epub, public
 domain, ~24k words, 288 paragraphs of which ~253 are the story).
@@ -181,11 +181,13 @@ domain, ~24k words, 288 paragraphs of which ~253 are the story).
   fixed per-call cost dominates), cached per paragraph, kept ~30 paragraphs ahead of the reader.
   A paragraph that wasn't ready can be fetched on demand while online.
 
-### 8.4 Still to do
-- **Quizzes from lookups:** the lookup log (`mod_french_lookups`) is collected now; quiz
-  generation (cloze from the book's own sentences, multiple choice, typed answers, English→French,
-  easy/hard tagging, spaced repetition) is the next piece, as is blending them into daily lessons.
-- **Ask a question** (online only) with answers saved for quizzing.
+### 8.4 Review quizzes (built) and still to do
+- **French review** (`frenchquiz`, offline): cards from lookups (word → cloze typed answer; clause/sentence → translate-it,
+  self-graded), saved tutor Q&A, French-improv corrections (type the fix) and asides. Leitner boxes (1/2/4/8/16/32 days),
+  new cards capped at ~60% of a lesson. English comes from the dictionary and cached translations, so no LLM call.
+
+### 8.5 Still to do
+- Multiple-choice and English→French card styles; easy/hard tagging beyond the Leitner box.
 - Multiple books, jump-back navigation beyond the shown window, vocabulary browser, audio.
 
 ## 9. Module: Memdeck / Mnemonica (built)
@@ -223,8 +225,8 @@ domain, ~24k words, 288 paragraphs of which ~253 are the story).
   shuffled with one card swapped in from the other half. Tap the intruder. 5 rounds × 2 halves,
   timed; a miss demotes that card's card→position item.
 - Honours the per-lesson "learn from this lesson" switch (§4.5).
-- Possible later: reverse deck run (52→1), neighbour/“next card” drills, per-rank stats view,
-  tuning the daily size and slow threshold from settings, audio.
+- Also built: neighbour drills (card before/after, wrapping), a per-card and per-rank stats screen, short 20-question runs and a
+  run-time progress graph. Possible later: reverse deck run (52→1), tuning the daily size and slow threshold from settings, audio.
 
 ## 9b. Module: Improv practice (live, no feedback loop)
 
@@ -236,8 +238,8 @@ domain, ~24k words, 288 paragraphs of which ~253 are the story).
 - The user then plays a short scene against the LLM, which acts as scene partner
   ("yes, and", stays in character, short replies, no coaching or evaluation). The
   scene is stateless server-side (the client sends the history each turn, capped).
-- "New scene" re-rolls; "Finish" ends the session. Future: optional end-of-scene
-  reflection prompts, user-supplied constraints.
+- "New scene" re-rolls; "Finish" ends the session. **End scene & reflect** asks the LLM for what worked, one thing to try and a question
+  to think about (optional, not logged). Future: user-supplied constraints.
 
 ## 9c. Lesson plans, French improv, ask-the-tutor (built)
 
@@ -245,7 +247,7 @@ domain, ~24k words, 288 paragraphs of which ~253 are the story).
   `minutes` target, or `pick: single|random|rotate` from a list that never repeats a module used earlier that day;
   optional per-weekday overrides). Validated with plain-language errors; hot-reloaded by mtime; falls back to the simple
   Settings schedule if absent or invalid. The home screen lists the steps and ticks each off when you've spent ~80% of its
-  minutes (5 if unspecified) in it. A wizard UI is a possible later addition.
+  minutes (5 if unspecified) in it. Users can also build their own plan in Settings → Edit lesson plan (stored per user, overrides the file).
 - **French improv** (`frenchimprov`, live): the partner speaks French at a chosen level (A2/B1/B2); every line you write
   gets language-only feedback (verdict, corrected line, short English note, error categories); on a mistake you must
   **type the corrected line** (forgiving about case/spacing/apostrophes, strict about accents; mismatched words are

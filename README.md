@@ -6,9 +6,10 @@ your streak, and it remembers your mistakes and lookups so tomorrow's lessons ca
 | Module | What it is | Needs the LLM |
 |---|---|---|
 | **French reading** | Read an .epub (e.g. Balzac) with tap-to-translate: word → clause → sentence. Ask the tutor about highlighted text. | yes (translations, glosses) |
-| **French improv** | Improvise a scene in French; each line gets language feedback and you type the correction before continuing. `( … )` asks the tutor an aside, in English if you like. | yes, live |
-| **Improv (English)** | A scene partner for open-ended improv. No scoring. | yes, live |
-| **Memdeck** | Mnemonica stack drills: position↔card, quads, in-order, odd-card-out, ACAAN, with spaced repetition on your weak cards. | no |
+| **French review** | Spaced-repetition cards made from your own lookups (cloze for words, translate-it for clauses and sentences), questions you asked the tutor, corrections from French improv and asides. | no |
+| **French improv** | Improvise a scene in French; each line gets language feedback and you type the correction before continuing. `( … )` asks the tutor an aside, in English if you like. **End scene** gives a short summary of your French. | yes, live |
+| **Improv (English)** | A scene partner for open-ended improv. No scoring; **End scene & reflect** gives optional coaching notes. | yes, live |
+| **Memdeck** | Mnemonica stack drills: position↔card, quads, in-order, odd-card-out, ACAAN, next/previous-card drills, short 20-question runs, a progress graph of full-run times and per-card/per-rank stats, with spaced repetition on your weak cards. | no |
 | **Free-form** | A timer for practice done elsewhere. | no |
 
 Also: a daily 10-minute goal and streak (day runs 3am–3am; a freeze is earned at 30 days), a 10pm push reminder,
@@ -87,6 +88,8 @@ A day is an ordered list of lessons. Copy `plans.example.yaml` to `<data dir>/pl
         - module: memdeck
 
 Edits are picked up within a minute; mistakes show in Settings and the simple Settings schedule applies meanwhile.
+
+You can also build your own plan in the app: **Settings → Edit lesson plan…** (steps, minutes, per-weekday overrides). It is stored per user and takes priority over `plans.yaml`; there's a button to go back to the file.
 
 ## French reading
 1. Open the French module → **Library** → **Import a book**. `.epub` and unencrypted `.mobi` work (DRM-protected books don't; for exotic MOBI variants convert with Calibre first). Or `curl -X POST -H 'content-type: application/epub+zip' --data-binary @book.epub http://HOST:4817/api/m/french/import`).

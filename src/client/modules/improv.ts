@@ -26,7 +26,9 @@ export const improv: ClientModule = {
         <input id="im-in" autocomplete="off" placeholder="Your line…" disabled>
         <button id="im-say" disabled>Say</button>
       </form>
-      <button class="ghost" id="im-new" type="button">New scene</button>`;
+      <div id="im-reflect"></div>
+      <div class="row2"><button class="ghost" id="im-end" type="button">End scene &amp; reflect</button>
+      <button class="ghost" id="im-new" type="button">New scene</button></div>`;
     const $ = <T extends HTMLElement>(id: string) => el.querySelector('#' + id) as T;
     const input = $<HTMLInputElement>('im-in');
 
@@ -35,6 +37,7 @@ export const improv: ClientModule = {
       input.disabled = b || !scenario;
       $<HTMLButtonElement>('im-say').disabled = b || !scenario;
       $<HTMLButtonElement>('im-new').disabled = b;
+      $<HTMLButtonElement>('im-end').disabled = b;
     };
     const err = (m: string) => ($('im-err').textContent = m);
     const log = () => {
@@ -63,6 +66,7 @@ export const improv: ClientModule = {
       if (!ctx.online()) return err('Improv needs a connection to the server.');
       const myGen = ++gen;
       err('');
+      $('im-reflect').innerHTML = '';
       history = [];
       scenario = null;
       log();
@@ -112,6 +116,36 @@ export const improv: ClientModule = {
       }
     });
     $('im-new').addEventListener('click', () => void newScene());
+    $('im-end').addEventListener('click', async () => {
+      if (!scenario || busy) return;
+      if (!history.some((m) => m.role === 'user')) return err('Say a line or two first.');
+      if (!ctx.online()) return err('Reflection needs a connection to the server.');
+      err('');
+      const myGen = ++gen;
+      setBusy(true);
+      input.disabled = true;
+      $('im-reflect').innerHTML = '<p class="muted">Thinking about the scene…</p>';
+      try {
+        const r = await ctx.api<{ worked: string; try: string; ask: string }>('reflect', { scenario, history });
+        if (myGen !== gen) return;
+        $('im-reflect').innerHTML = `<div class="card reflect">
+          ${r.worked ? `<p><b>What worked.</b> ${esc(r.worked)}</p>` : ''}
+          ${r.try ? `<p><b>Try next time.</b> ${esc(r.try)}</p>` : ''}
+          ${r.ask ? `<p><b>Think about it.</b> <i>${esc(r.ask)}</i></p>` : ''}
+        </div>`;
+      } catch (e) {
+        if (myGen !== gen) return;
+        $('im-reflect').innerHTML = '';
+        err((e as Error).message);
+      } finally {
+        if (myGen === gen) {
+          busy = false;
+          $<HTMLButtonElement>('im-say').disabled = true;
+          $<HTMLButtonElement>('im-new').disabled = false;
+          $<HTMLButtonElement>('im-end').disabled = false;
+        }
+      }
+    });
 
     void newScene();
     return { cleanup: () => void gen++ };

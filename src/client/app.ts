@@ -5,9 +5,10 @@ import { getModule, modules } from './modules/registry.ts';
 import type { ClientModule, MountResult } from './modules/types.ts';
 import type { LessonPayload, ScheduleMode } from '../shared/types.ts';
 import { esc, mmss } from './util.ts';
+import { mountPlanEditor } from './planedit.ts';
 
 const root = document.getElementById('app')!;
-type View = 'home' | 'session' | 'settings';
+type View = 'home' | 'session' | 'settings' | 'plan';
 let view: View = 'home';
 let message = '';
 
@@ -181,7 +182,7 @@ window.addEventListener('popstate', async (e) => {
     render();
     return;
   }
-  view = st?.v === 'settings' ? 'settings' : 'home';
+  view = st?.v === 'settings' || st?.v === 'plan' ? (st.v as View) : 'home';
   message = '';
   render();
 });
@@ -218,10 +219,15 @@ function renderSession() {
 
 function render() {
   if (view === 'session') return; // the session view is updated in place
+  if (view !== 'plan') root.onclick = root.onchange = null; // the plan editor's handlers
   const info = streakInfo();
   const goal = state.settings.goalMinutes * 60;
   const pct = Math.min(100, (info.todaySeconds / goal) * 100);
 
+  if (view === 'plan') {
+    void mountPlanEditor(root, () => history.back());
+    return;
+  }
   if (view === 'settings') {
     const s = state.settings;
     root.innerHTML = `
@@ -233,8 +239,8 @@ function render() {
       <label class="row"><input type="checkbox" data-set="reminderEnabled" ${s.reminderEnabled ? 'checked' : ''}> Evening reminder</label>
       <h2>Daily lessons</h2>
       ${
-        state.planSource === 'file'
-          ? '<p class="muted left">Your lessons are set by <code>plans.yaml</code> on the server (edit it there; changes are picked up within a minute).</p>'
+        state.planSource === 'file' || state.planSource === 'user'
+          ? `<p class="muted left">${state.planSource === 'user' ? 'Your lessons follow the plan you built.' : 'Your lessons are set by <code>plans.yaml</code> on the server.'}</p>`
           : `${state.planError ? `<p class="err">plans.yaml has a problem, so these settings are used instead: ${esc(state.planError)}</p>` : ''}
       <label>Mode <select data-set="scheduleMode">
         ${(['single', 'random', 'rotate'] as ScheduleMode[])
@@ -251,6 +257,7 @@ function render() {
       }
 `
       }
+      <button class="ghost" data-act="planedit">Edit lesson plan…</button>
       <h2>Notifications</h2>
       ${pushSupported() ? `<button data-act="push">Enable notifications on this device</button><button class="ghost" data-act="pushtest">Send test notification</button>` : '<p class="muted">Notifications unavailable in this browser.</p>'}
       <p class="muted">${esc(message)}</p>
@@ -331,6 +338,10 @@ root.addEventListener('click', async (e) => {
   } else if (act === 'settings') {
     view = 'settings';
     history.pushState({ v: 'settings', d: 0 }, '');
+    render();
+  } else if (act === 'planedit') {
+    view = 'plan';
+    history.pushState({ v: 'plan', d: 0 }, '');
     render();
   } else if (act === 'home') history.back();
   else if (act === 'push') ((message = await enablePush()), render());
