@@ -176,3 +176,5 @@ button.timer { background: none; border: 0; color: inherit; padding: 0; cursor: 
 .quizcard.good { border-color: #2f6b4b; }
 .quizcard.bad { border-color: #8a3a42; }
 .reflect p { text-align: left; margin: .4rem 0; }
+
+#ver { position: fixed; right: 6px; bottom: 4px; font-size: .65rem; color: #9aa4b8; opacity: .6; pointer-events: none; z-index: 5; }

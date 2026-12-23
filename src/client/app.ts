@@ -7,7 +7,15 @@ import type { LessonPayload, ScheduleMode } from '../shared/types.ts';
 import { esc, mmss } from './util.ts';
 import { mountPlanEditor } from './planedit.ts';
 
+declare const __VERSION__: string;
 const root = document.getElementById('app')!;
+{
+  // So it's easy to tell which build is running after an update.
+  const v = document.createElement('div');
+  v.id = 'ver';
+  v.textContent = `v${__VERSION__}`;
+  document.body.append(v);
+}
 type View = 'home' | 'session' | 'settings' | 'plan';
 let view: View = 'home';
 let message = '';

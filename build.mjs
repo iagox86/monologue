@@ -2,6 +2,7 @@ import { build } from 'esbuild';
 import fs from 'node:fs';
 
 const buildId = Date.now().toString(36);
+const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
 fs.rmSync('dist', { recursive: true, force: true });
 fs.mkdirSync('dist/public', { recursive: true });
 
@@ -24,6 +25,7 @@ await Promise.all([
     format: 'esm',
     target: 'es2022',
     minify: true,
+    define: { __VERSION__: JSON.stringify(version) },
   }),
   build({
     entryPoints: { sw: 'src/client/sw.ts' },
