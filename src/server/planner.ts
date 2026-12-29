@@ -9,6 +9,7 @@ import { loadPlansFile, parsePlans, resolveSteps, type PlansFile, type Step } fr
 import { addDays, logicalDay } from '../shared/day.ts';
 import { currentUser, forEachUser, runAs } from './users.ts';
 import { pickModule } from '../shared/schedule.ts';
+import type { ServerModule } from './modules/types.ts';
 import type { LessonPayload, PlanDay, PlanItem, PlanResponse } from '../shared/types.ts';
 
 let appRef: FastifyInstance | undefined;
@@ -45,6 +46,51 @@ async function generate(db: DatabaseSync, day: string, moduleId: string, now: nu
     db, day, now, minutes, settings: getSettings(db),
     replan: () => appRef && scheduleReplan(db, appRef, false, moduleId),
   });
+}
+
+/** A ready-made lesson for `m` (kept in core_meta while its stamp still matches), built in the background by prebuild(). */
+async function readyLesson(db: DatabaseSync, day: string, m: ServerModule, now: number, minutes?: number): Promise<LessonPayload | null> {
+  const key = `lesson:${m.id}:${minutes ?? 'default'}`;
+  const before = m.lessonStamp?.(db) ?? null;
+  if (before) {
+    const row = db.prepare('SELECT value FROM core_meta WHERE key = ?').get(key) as { value: string } | undefined;
+    if (row) {
+      const c = JSON.parse(row.value) as { stamp: string; lesson: LessonPayload };
+      if (c.stamp === before) return c.lesson;
+    }
+  }
+  const lesson = await generate(db, day, m.id, now, minutes);
+  const after = m.lessonStamp?.(db) ?? null;
+  if (lesson && after && after === before) {
+    db.prepare('INSERT INTO core_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value')
+      .run(key, JSON.stringify({ stamp: after, lesson }));
+  }
+  return lesson;
+}
+
+/** Keep on-demand lessons ready so that picking a module by hand doesn't wait for translations. */
+const building = new Set<string>();
+async function prebuild(db: DatabaseSync) {
+  const id = currentUser().id;
+  if (building.has(id)) return;
+  building.add(id);
+  try {
+    await prebuildAll(db);
+  } finally {
+    building.delete(id);
+  }
+}
+async function prebuildAll(db: DatabaseSync) {
+  const today = serverToday(db);
+  for (const m of modules) {
+    if (!m.offline || !m.lessonStamp) continue;
+    const row = db.prepare('SELECT minutes FROM core_plan WHERE day = ? AND module = ?').get(today, m.id) as { minutes: number | null } | undefined;
+    try {
+      await readyLesson(db, today, m, Date.now(), row?.minutes ?? undefined);
+    } catch (e) {
+      console.error(`prebuild failed for ${m.id}:`, e);
+    }
+  }
 }
 
 interface PlanRow { day: string; pos: number; module: string; minutes: number | null; lesson: string | null; generated_at: number }
@@ -96,6 +142,7 @@ async function doEnsure(db: DatabaseSync, opts: { regenerateFuture?: boolean; re
     }
   }
   db.prepare('DELETE FROM core_plan WHERE day < ?').run(addDays(today, -7));
+  void prebuild(db); // in the background: it can wait on translations for minutes
 }
 
 export function getPlan(db: DatabaseSync): PlanResponse {
@@ -185,6 +232,6 @@ export function startPlanner(db: DatabaseSync, app: FastifyInstance) {
     if (!m?.offline) return reply.code(404).send({ error: 'no such lesson module' });
     const today = serverToday(db);
     const row = db.prepare('SELECT minutes FROM core_plan WHERE day = ? AND module = ?').get(today, m.id) as { minutes: number | null } | undefined;
-    return await generate(db, today, m.id, Date.now(), row?.minutes ?? undefined);
+    return await readyLesson(db, today, m, Date.now(), row?.minutes ?? undefined);
   });
 }

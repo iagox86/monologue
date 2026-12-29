@@ -420,6 +420,14 @@ async function buildGlossary(db: DatabaseSync, paras: FrPara[]): Promise<Record<
   return gloss;
 }
 
+/** Changes whenever reading progress or the cached translations/dictionary do, i.e. whenever a lesson would differ. */
+function lessonStamp(db: DatabaseSync): string | null {
+  const book = activeBook(db);
+  if (!book || !book.prepared) return null;
+  const n = (db.prepare('SELECT COUNT(*) AS n FROM mod_french_trans WHERE book_id = ?').get(book.id) as { n: number }).n;
+  return `${book.id}:${Math.max(book.start_idx, book.furthest + 1)}:${book.end_idx}:${n}`;
+}
+
 export async function planLesson({ db, minutes }: PlanCtx): Promise<LessonPayload> {
   // ~60 words a minute while looking things up; the old fixed size was 900 words (~15 min).
   const targetWords = minutes ? Math.round(minutes * 60) : TARGET_WORDS;
@@ -585,5 +593,6 @@ export const french: ServerModule = {
   migrate,
   ingestEvents,
   planLesson,
+  lessonStamp,
   routes,
 };

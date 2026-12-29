@@ -47,7 +47,7 @@ export const frenchquiz: ClientModule = {
     }
 
     function frontHtml(c: QuizCard, filled?: string) {
-      const text = esc(c.front).replace(/\n/g, '<br>');
+      const text = esc(c.front).replace(/\n/g, '<br>').replace(/\[\[(.+?)\]\]/g, '<b class="focus">$1</b>');
       return filled === undefined ? text.replace('____', '<span class="gap">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>') : text.replace('____', `<b>${esc(filled)}</b>`);
     }
 
@@ -67,12 +67,22 @@ export const frenchquiz: ClientModule = {
           <div class="muted left">${esc(c.task)}</div>
           <div class="quizfront">${frontHtml(c)}</div>
           ${c.hint ? `<div class="muted left">${esc(c.hint)}</div>` : ''}
+          ${c.context ? `<div class="muted left">${esc(c.context)}</div>` : ''}
         </div>
-        ${c.mode === 'type'
+        ${c.mode === 'choice'
+          ? `<div class="choices">${c.options!.map((o, i) => `<button class="ghost choice" type="button" data-i="${i}">${esc(o)}</button>`).join('')}</div>
+             <button class="ghost small" id="qz-idk" type="button">I don't know</button>`
+          : c.mode === 'type'
           ? `<form id="qz-form" class="row"><input id="qz-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ta réponse…"><button>OK</button></form>
              <button class="ghost small" id="qz-idk" type="button">I don't know</button>`
           : '<button id="qz-show" type="button">Show answer</button>'}`;
-      if (c.mode === 'type') {
+      if (c.mode === 'choice') {
+        el.querySelector('.choices')!.addEventListener('click', (e) => {
+          const b = (e.target as HTMLElement).closest<HTMLElement>('[data-i]');
+          if (b) pick(c.options![Number(b.dataset.i)]);
+        });
+        el.querySelector('#qz-idk')!.addEventListener('click', () => pick(''));
+      } else if (c.mode === 'type') {
         const input = el.querySelector('#qz-in') as HTMLInputElement;
         input.focus();
         el.querySelector('#qz-form')!.addEventListener('submit', (e) => {
@@ -83,6 +93,24 @@ export const frenchquiz: ClientModule = {
       } else {
         el.querySelector('#qz-show')!.addEventListener('click', () => reveal(''));
       }
+    }
+
+    function pick(chosen: string) {
+      const c = cur!;
+      const ok = chosen === c.answer;
+      record(c, ok);
+      const extra = c.extra ? `<div class="muted left">${esc(c.extra)}</div>` : '';
+      el.innerHTML = `${header(c)}
+        <div class="card quizcard ${ok ? 'good' : 'bad'}">
+          <div class="muted left">${esc(c.task)}</div>
+          <div class="quizfront">${frontHtml(c, c.front.includes('____') ? c.answer : undefined)}</div>
+          ${c.context ? `<div class="muted left">${esc(c.context)}</div>` : ''}
+          ${extra}
+        </div>
+        <div class="choices">${c.options!.map((o) => `<div class="choice ${o === c.answer ? 'right' : o === chosen ? 'wrong' : 'dim'}">${esc(o)}</div>`).join('')}</div>
+        <button id="qz-next">Next</button>`;
+      el.querySelector('#qz-next')!.addEventListener('click', ask);
+      (el.querySelector('#qz-next') as HTMLElement).focus();
     }
 
     function reveal(typed: string) {
@@ -112,6 +140,7 @@ export const frenchquiz: ClientModule = {
         <div class="card quizcard">
           <div class="muted left">${esc(c.task)}</div>
           <div class="quizfront">${frontHtml(c)}</div>
+          ${c.context ? `<div class="muted left">${esc(c.context)}</div>` : ''}
           <hr><div class="quizanswer">${esc(c.answer).replace(/\n/g, '<br>')}</div>
           ${extra}
         </div>
@@ -126,7 +155,7 @@ export const frenchquiz: ClientModule = {
       el.innerHTML = `<h2>Review done</h2>
         <div class="big">${right}/${done}</div>
         <p class="muted">${wrongFirst.length ? `${wrongFirst.length} to see again soon.` : 'Clean sweep 🎉'}</p>
-        ${wrongFirst.length ? `<div class="mistakes">${wrongFirst.map((c) => `<div>${esc(c.front.replace('____', c.kind === 'word' ? c.answer : '____').split('\n')[0])} → <b>${esc(c.answer.length > 120 ? c.answer.slice(0, 117) + '…' : c.answer)}</b></div>`).join('')}</div>` : ''}
+        ${wrongFirst.length ? `<div class="mistakes">${wrongFirst.map((c) => `<div>${esc(c.front.replace('____', c.kind === 'word' ? c.answer : '____').replace(/\[\[(.+?)\]\]/g, '$1').split('\n')[0])} → <b>${esc(c.answer.length > 120 ? c.answer.slice(0, 117) + '…' : c.answer)}</b></div>`).join('')}</div>` : ''}
         <p class="muted">Finish to close the lesson.</p>`;
     }
 

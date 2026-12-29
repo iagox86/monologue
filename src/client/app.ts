@@ -19,6 +19,7 @@ const root = document.getElementById('app')!;
 type View = 'home' | 'session' | 'settings' | 'plan';
 let view: View = 'home';
 let message = '';
+let loadingLesson = false; // a lesson is being fetched: don't redraw over the loading panel
 
 // ---- lesson session ----
 interface Session {
@@ -77,12 +78,22 @@ async function fetchLesson(m: ClientModule): Promise<LessonPayload | null> {
 
 async function startSession(m: ClientModule) {
   let lesson: LessonPayload | null;
+  loadingLesson = true;
+  // A lesson that isn't cached is built on the server (translations, glossary), which can take several seconds.
+  const slow = window.setTimeout(() => {
+    root.innerHTML = `<div class="loading"><div class="spinner"></div><p>Getting your ${esc(m.name)} lesson ready…</p>
+      <p class="muted">The server is preparing it (translations, word glosses); this can take a few seconds, or longer the first time.</p></div>`;
+  }, 250);
   try {
     lesson = await fetchLesson(m);
   } catch (e) {
+    clearTimeout(slow);
+    loadingLesson = false;
     message = (e as Error).message;
     return render();
   }
+  clearTimeout(slow);
+  loadingLesson = false;
   session = { module: m, ms: 0, last: Date.now() };
   wasMet = streakInfo().goalMetToday;
   view = 'session';
@@ -226,7 +237,7 @@ function renderSession() {
 }
 
 function render() {
-  if (view === 'session') return; // the session view is updated in place
+  if (view === 'session' || loadingLesson) return; // the session view is updated in place
   if (view !== 'plan') root.onclick = root.onchange = null; // the plan editor's handlers
   const info = streakInfo();
   const goal = state.settings.goalMinutes * 60;

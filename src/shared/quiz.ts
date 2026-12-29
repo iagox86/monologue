@@ -5,11 +5,15 @@ export type CardKind = 'word' | 'phrase' | 'qa' | 'fix' | 'aside';
 export interface QuizCard {
   id: string;
   kind: CardKind;
-  /** type: write the answer (checked automatically). reveal: think, flip, then say whether you knew it. */
-  mode: 'type' | 'reveal';
+  /** type: write the answer (checked automatically). choice: pick from `options`. reveal: think, flip, then say whether you knew it. */
+  mode: 'type' | 'reveal' | 'choice';
+  /** For choice cards: the answers to pick from (one of them is `answer`), already shuffled. */
+  options?: string[];
+  /** Where the prompt comes from, shown beneath it (e.g. the whole sentence around a clause). */
+  context?: string;
   /** What to do, e.g. "Fill in the missing word". */
   task: string;
-  /** The prompt text. For a cloze, the gap is "____". */
+  /** The prompt text. For a cloze, the gap is "____"; [[word]] marks the word being asked about. */
   front: string;
   /** Extra help shown with the prompt (an English gloss). */
   hint?: string;

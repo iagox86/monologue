@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { french, importBook } from './french/index.ts';
 import { frenchimprov } from './frenchimprov.ts';
-import { frenchquiz, planQuiz } from './frenchquiz.ts';
+import { buildCard, frenchquiz, planQuiz } from './frenchquiz.ts';
 import { zipSync, strToU8 } from 'fflate';
 
 function setup() {
@@ -33,7 +33,9 @@ test('cards are built from lookups, corrections, questions and asides', () => {
   const kinds = lesson.cards.map((c) => c.kind).sort();
   assert.deepEqual(kinds, ['aside', 'fix', 'qa', 'word']);
   const word = lesson.cards.find((c) => c.kind === 'word')!;
-  assert.equal(word.mode, 'type');
+  // Nothing else to compare meanings with, so the first step is picking the missing word from the paragraph's words.
+  assert.equal(word.mode, 'choice');
+  assert.ok(word.options!.includes('averse') && word.options!.length === 4);
   assert.match(word.front, /____/);
   assert.equal(word.answer, 'averse');
   assert.match(word.hint ?? '', /downpour/);
@@ -82,4 +84,26 @@ test('a clause or sentence lookup becomes a translate-it card once its English i
   assert.ok(card);
   assert.equal(card!.mode, 'reveal');
   assert.match(card!.answer, /downpour/);
+});
+
+test('words climb from choosing the meaning, to choosing the word, to typing it', () => {
+  const db = setup();
+  const book = (db.prepare('SELECT id, start_idx AS s FROM mod_french_books').get() as { id: number; s: number });
+  [['surpris', 'surprised'], ['courut', 'ran'], ['soir', 'evening']].forEach(([f, g], i) => {
+    db.prepare("INSERT INTO mod_french_dict (form, data, src) VALUES (?, ?, 'wikt')").run(f, JSON.stringify([{ p: 'word', s: [{ g }] }]));
+    db.prepare('INSERT INTO mod_french_lookups (id, book_id, para, form, lemma, level, ts) VALUES (?,?,?,?,?,?,?)').run(`x${i}`, book.id, book.s + 1, f, f, 1, 500 + i);
+  });
+  const at = (box: number) => buildCard(db, 'word', 'averse', box, () => 0.5)!;
+  const meaning = at(0);
+  assert.equal(meaning.mode, 'choice');
+  assert.match(meaning.front, /\[\[averse\]\]/);
+  assert.equal(meaning.answer, 'downpour');
+  assert.equal(meaning.options!.length, 4);
+  assert.ok(meaning.options!.includes('downpour'));
+  assert.equal(new Set(meaning.options).size, 4);
+  const cloze = at(2);
+  assert.equal(cloze.mode, 'choice');
+  assert.match(cloze.front, /____/);
+  assert.equal(cloze.answer, 'averse');
+  assert.equal(at(4).mode, 'type');
 });

@@ -73,26 +73,97 @@ function locate(db: DatabaseSync, book: number, para: number, key: string): Loca
 
 const clip = (s: string, n = MAX_ANSWER) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
 
-function wordCard(db: DatabaseSync, form: string): QuizCard | null {
+/** Distinct lookup keys other than `form`: words you looked up (random), then words from the same paragraph. */
+function otherForms(db: DatabaseSync, form: string, book: number | undefined, para: number | undefined, rng: () => number): string[] {
+  const looked = (db.prepare('SELECT DISTINCT form FROM mod_french_lookups WHERE level = 1 AND form != ? LIMIT 200').all(form) as { form: string }[]).map((r) => r.form);
+  const near: string[] = [];
+  if (book !== undefined && para !== undefined) {
+    const row = paraText(db, book, para);
+    if (row) for (const s of segmentParagraph(row.text)) for (const c of s.clauses) for (const t of c.tokens) if (t.k && t.k.length > 3 && t.k !== form) near.push(t.k);
+  }
+  return [...new Set([...shuffle(looked, rng), ...shuffle(near, rng)])];
+}
+
+/** Three wrong answers: `f` maps a candidate key to a string (or null to skip it); duplicates of `right` are dropped. */
+function wrongOnes(cands: string[], right: string, f: (k: string) => string | null): string[] | null {
+  const out: string[] = [];
+  for (const k of cands) {
+    const v = f(k);
+    if (v && v.toLowerCase() !== right.toLowerCase() && !out.some((o) => o.toLowerCase() === v.toLowerCase())) out.push(v);
+    if (out.length === 3) return out;
+  }
+  return null;
+}
+
+/**
+ * Words climb a ladder as the card's box rises: pick the meaning (with the sentence for context), then pick the
+ * missing word from a few, then type it.
+ */
+function wordCard(db: DatabaseSync, form: string, box: number, rng: () => number): QuizCard | null {
   const alts = resolve(db, form);
   const en = alts?.[0]?.en;
   if (!alts || !en) return null;
-  const hint = `${shorten(en, 70)}${alts[0].lemma !== form ? ` (from ${alts[0].lemma})` : ''}`;
+  const gloss = shorten(en, 70);
+  const from = alts[0].lemma !== form ? ` (from ${alts[0].lemma})` : '';
+  const hint = `${gloss}${from}`;
   // Context: where the word was last looked up.
   const at = db.prepare('SELECT book_id AS book, para FROM mod_french_lookups WHERE form = ? AND level = 1 ORDER BY ts DESC LIMIT 1').get(form) as
     | { book: number; para: number } | undefined;
   const loc = at && locate(db, at.book, at.para, form);
   const id = `word:${form}`;
-  if (!loc) return { id, kind: 'word', mode: 'type', task: 'Which French word means…', front: shorten(en, 70), answer: form, extra: alts[0].lemma !== form ? `from ${alts[0].lemma}` : undefined };
+  const others = otherForms(db, form, at?.book, at?.para, rng);
+  const glossOf = (k: string) => {
+    const e = resolve(db, k)?.[0]?.en;
+    return e ? shorten(e, 70) : null;
+  };
+  const choose = (right: string, wrong: string[]) => shuffle([right, ...wrong], rng);
+
+  if (!loc) {
+    // No sentence to show: ask for the French word for an English gloss.
+    const wrong = box < 4 ? wrongOnes(others, form, (k) => k) : null;
+    const base = { id, kind: 'word' as const, task: 'Which French word means…', front: gloss, answer: form, extra: from ? from.slice(2, -1) : undefined };
+    return wrong ? { ...base, mode: 'choice', options: choose(form, wrong) } : { ...base, mode: 'type' };
+  }
   const sentence = loc.sentences[loc.si];
-  let seen = false;
-  const front = sentence.clauses.flatMap((c) => c.tokens).map((t) => (!seen && t.k === form ? ((seen = true), '____') : t.t)).join('');
+  const toks = sentence.clauses.flatMap((c) => c.tokens);
   const surface = sentence.clauses[loc.ci].tokens[loc.tokIdx].t;
   const tr = cachedTrans(db, at!.book, at!.para, loc.sentences)?.[loc.si]?.en;
-  return { id, kind: 'word', mode: 'type', task: 'Fill in the missing word', front, hint, answer: surface, extra: tr ? clip(tr) : undefined };
+  const extra = tr ? clip(tr) : undefined;
+  const mark = (f: (t: string) => string) => {
+    let seen = false;
+    return toks.map((t) => (!seen && t.k === form ? ((seen = true), f(t.t)) : t.t)).join('');
+  };
+  if (box <= 1) {
+    const wrong = wrongOnes(others, gloss, glossOf);
+    if (wrong) return { id, kind: 'word', mode: 'choice', task: 'What does the highlighted word mean?', front: mark((t) => `[[${t}]]`), answer: gloss, options: choose(gloss, wrong), extra: (from ? from.slice(2, -1) + '. ' : '') + (extra ?? '') || undefined };
+  }
+  if (box <= 3) {
+    const cap = /^\p{Lu}/u.test(surface);
+    const wrong = wrongOnes(others, surface, (k) => (cap ? k[0].toUpperCase() + k.slice(1) : k));
+    if (wrong) return { id, kind: 'word', mode: 'choice', task: 'Fill in the missing word', front: mark(() => '____'), hint, answer: surface, options: choose(surface, wrong), extra };
+  }
+  return { id, kind: 'word', mode: 'type', task: 'Fill in the missing word', front: mark(() => '____'), hint, answer: surface, extra };
 }
 
-function phraseCard(db: DatabaseSync, ref: string): QuizCard | null {
+/** Translations of other sentences/clauses near this paragraph, of similar length, to use as wrong answers. */
+function nearbyTranslations(db: DatabaseSync, book: number, para: number, level: string, right: string, rng: () => number): string[] | null {
+  const pool: string[] = [];
+  for (let i = para - 8; i <= para + 8; i++) {
+    const row = paraText(db, book, i);
+    if (!row) continue;
+    const ss = segmentParagraph(row.text);
+    const trs = cachedTrans(db, book, i, ss);
+    if (!trs) continue;
+    for (const t of trs) {
+      if (level === '3') pool.push(t.en);
+      else if (t.clauses) pool.push(...t.clauses.filter((c): c is string => !!c));
+    }
+  }
+  const sim = shuffle(pool.filter((p) => p.length >= right.length * 0.5 && p.length <= right.length * 2 + 10), rng);
+  return wrongOnes(sim, right, (k) => clip(k));
+}
+
+function phraseCard(db: DatabaseSync, ref: string, box: number, rng: () => number): QuizCard | null {
   const m = ref.match(/^(\d+):(\d+):(.+):([23])$/);
   if (!m) return null;
   const [, book, para, form, level] = m;
@@ -104,7 +175,11 @@ function phraseCard(db: DatabaseSync, ref: string): QuizCard | null {
   const en = level === '3' ? tr?.en : tr?.clauses?.[loc.ci] ?? undefined;
   if (!en) return null;
   const text = (level === '3' ? sentence.text : clause.text).trim();
-  return { id: `phrase:${ref}`, kind: 'phrase', mode: 'reveal', task: `What does this mean? (you looked up “${form}”)`, front: text, answer: clip(en), extra: level === '2' ? `In context: ${sentence.text.trim()}` : undefined };
+  const answer = clip(en);
+  const base = { id: `phrase:${ref}`, kind: 'phrase' as const, front: text, answer, context: level === '2' ? sentence.text.trim() : undefined };
+  const wrong = box < 2 ? nearbyTranslations(db, Number(book), Number(para), level, answer, rng) : null;
+  if (wrong) return { ...base, mode: 'choice', task: 'Which is the right translation?', options: shuffle([answer, ...wrong], rng) };
+  return { ...base, mode: 'reveal', task: `What does this mean? (you looked up “${form}”)` };
 }
 
 function qaCard(db: DatabaseSync, id: string): QuizCard | null {
@@ -131,10 +206,10 @@ function asideCard(db: DatabaseSync, id: string): QuizCard | null {
   }
 }
 
-export function buildCard(db: DatabaseSync, kind: string, ref: string): QuizCard | null {
+export function buildCard(db: DatabaseSync, kind: string, ref: string, box = 0, rng: () => number = Math.random): QuizCard | null {
   switch (kind) {
-    case 'word': return wordCard(db, ref);
-    case 'phrase': return phraseCard(db, ref);
+    case 'word': return wordCard(db, ref, box, rng);
+    case 'phrase': return phraseCard(db, ref, box, rng);
     case 'qa': return qaCard(db, ref);
     case 'fix': return fixCard(db, ref);
     case 'aside': return asideCard(db, ref);
@@ -172,7 +247,7 @@ export function planQuiz(db: DatabaseSync, now: number, count: number, rng: () =
   for (const r of order) {
     if (cards.length >= count) break;
     if (r.attempts === 0 && nFresh >= maxFresh) continue;
-    const c = buildCard(db, r.kind, r.ref);
+    const c = buildCard(db, r.kind, r.ref, r.box, rng);
     if (!c) continue; // its source is gone, or the English isn't available (yet)
     c.fresh = r.attempts === 0;
     if (c.fresh) nFresh++;

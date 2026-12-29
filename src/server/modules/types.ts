@@ -39,6 +39,11 @@ export interface ServerModule {
   migrate?(db: DatabaseSync, from: number): void;
   /** Required when offline is true. */
   planLesson?(ctx: PlanCtx): Promise<LessonPayload> | LessonPayload;
+  /**
+   * Fingerprint of everything a lesson built now would depend on (progress, cached translations…), or null when it
+   * shouldn't be cached. Lets the server keep a ready on-demand lesson and rebuild it in the background.
+   */
+  lessonStamp?(db: DatabaseSync): string | null;
   /** Receives only events the user allowed to feed learning (fb=true). */
   ingestEvents?(ctx: ModuleCtx, events: StoredEvent[]): void;
   /** Mounted under /api/m/<id>/ */
