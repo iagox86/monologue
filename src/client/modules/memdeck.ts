@@ -73,8 +73,8 @@ function promptHtml(q: Question): string {
   switch (q.t) {
     case 'p2c': return small('Position') + big(String(q.pos));
     case 'c2p': return small('Where is') + big(cardHtml(cardAt(q.pos)));
-    case 'next': return small('Which card comes right <b>after</b>') + big(cardHtml(cardAt(q.pos)) + '?');
-    case 'prev': return small('Which card comes right <b>before</b>') + big(cardHtml(cardAt(q.pos)) + '?');
+    case 'next': return small('What goes here?') + big(cardHtml(cardAt(q.pos)) + ' <span class="gap">___</span>');
+    case 'prev': return small('What goes here?') + big('<span class="gap">___</span> ' + cardHtml(cardAt(q.pos)));
     case 'quad': return small('Where are the four') + big(esc(RANK_NAME[q.rank]) + '?');
     case 'acaan':
       return small('Spectator names') + big(cardHtml(cardAt(q.pos))) + small('at number') + big(String(q.n)) +

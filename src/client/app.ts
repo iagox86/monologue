@@ -38,6 +38,15 @@ let wasMet = false;
 let modDepth = 0; // screens the module has pushed on top of its first one
 let backCb: ((depth: number) => void) | null = null;
 
+function toast(text: string) {
+  document.getElementById('toast')?.remove();
+  const t = document.createElement('div');
+  t.id = 'toast';
+  t.textContent = text;
+  document.body.appendChild(t);
+  window.setTimeout(() => t.remove(), 6000);
+}
+
 function tick() {
   if (!session) return;
   const now = Date.now();
@@ -49,7 +58,10 @@ function tick() {
   }
   session.last = now;
   const info = streakInfo();
-  if (info.goalMetToday && !wasMet) void clearReminder();
+  if (info.goalMetToday && !wasMet) {
+    void clearReminder();
+    toast('🎉 Daily goal complete!');
+  }
   wasMet = info.goalMetToday;
 
   // Update the clock in place so the module UI is never re-rendered.

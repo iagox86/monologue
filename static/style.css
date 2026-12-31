@@ -188,3 +188,8 @@ div.choice.right { border-color: #2f6b4b; background: rgba(47,107,75,.25); }
 div.choice.wrong { border-color: #8a3a42; background: rgba(138,58,66,.25); }
 div.choice.dim { opacity: .5; }
 .quizfront .focus { color: var(--accent, #7aa2f7); text-decoration: underline; }
+.sesshead { position: sticky; top: 0; z-index: 4; background: #1d2433; padding: .3rem 0; }
+.fr-p, .fr-p * { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mdbig .gap { letter-spacing: .1em; color: #f2c14e; }
+#toast { position: fixed; top: calc(.8rem + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 60; background: #f2c14e; color: #1d2433; font-weight: 700; padding: .6rem 1.1rem; border-radius: 2rem; box-shadow: 0 4px 18px rgba(0,0,0,.5); animation: toastin .3s ease-out; }
+@keyframes toastin { from { opacity: 0; transform: translate(-50%, -1rem); } }
